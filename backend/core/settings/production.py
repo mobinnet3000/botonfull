@@ -6,6 +6,9 @@ os.makedirs(BASE_DIR / 'logs', exist_ok=True)  # noqa
 
 DEBUG = False
 
+#: در محیط تولید کلید مخفی باید از متغیر محیطی خوانده شود (بدون مقدار پیش‌فرض).
+SECRET_KEY = config('DJANGO_SECRET_KEY')  # noqa
+
 ALLOWED_HOSTS = config('DJANGO_ALLOWED_HOSTS', cast=Csv())  # noqa
 
 CORS_ALLOW_ALL_ORIGINS = False

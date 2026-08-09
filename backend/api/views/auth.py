@@ -1,4 +1,6 @@
 from rest_framework import generics, permissions
+from rest_framework.authtoken.views import ObtainAuthToken
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from django.contrib.auth.models import User
@@ -8,6 +10,13 @@ from api.serializers import (
     UserRegistrationSerializer, FullUserDataSerializer, MeSerializer,
 )
 from api.selectors import FullDataSelector
+
+
+class LoginView(ObtainAuthToken):
+    """دریافت توکن ورود با محدودیت نرخ درخواست (جلوگیری از حمله جستجوی فراگیر)."""
+
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'login'
 
 
 class UserRegistrationView(generics.CreateAPIView):

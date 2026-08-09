@@ -1,9 +1,11 @@
 from rest_framework import serializers
 from django.contrib.auth.models import User
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
 
 from api.models import LabProfile
 from api.roles import (
-    ADMIN, CLIENT, LAB_MANAGER, TECHNICIAN, FACTORY_MANAGER,
+    CLIENT, LAB_MANAGER, TECHNICIAN, FACTORY_MANAGER, REQUESTER,
     ROLE_CHOICES, get_role,
 )
 from api.services.auth_service import AuthService
@@ -11,7 +13,9 @@ from api.serializers.lab_profile import LabProfileSerializer
 from api.serializers.ticket import TicketSerializer
 from api.serializers.project import ProjectReadSerializer
 
-REGISTRABLE_ROLES = [r for r, _ in ROLE_CHOICES if r != ADMIN]
+#: نقش‌های مجاز برای ثبت‌نام عمومی؛ سایر نقش‌ها (مدیر کنترل کیفیت، مهندس،
+#: اپراتور، ناظر و...) فقط توسط مدیر سیستم یا مدیر آزمایشگاه ساخته می‌شوند.
+REGISTRABLE_ROLES = [CLIENT, REQUESTER, LAB_MANAGER, TECHNICIAN, FACTORY_MANAGER]
 
 LAB_FIELDS = ['lab_name', 'lab_mobile_number', 'lab_address', 'province', 'city', 'lab_phone_number', 'telegram_id']
 FACTORY_FIELDS = ['factory_name', 'factory_address', 'factory_phone_number']
@@ -24,7 +28,10 @@ ROLE_REQUIRED_FIELDS = {
 
 
 class UserRegistrationSerializer(serializers.ModelSerializer):
-    role = serializers.ChoiceField(choices=ROLE_CHOICES, write_only=True, default=CLIENT)
+    role = serializers.ChoiceField(
+        choices=[(r, label) for r, label in ROLE_CHOICES if r in REGISTRABLE_ROLES],
+        write_only=True, default=CLIENT,
+    )
     phone_number = serializers.CharField(required=False, allow_blank=True, write_only=True)
     lab_code = serializers.CharField(required=False, allow_blank=True, write_only=True)
     lab_name = serializers.CharField(required=False, write_only=True)
@@ -48,6 +55,13 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
             'factory_name', 'factory_address', 'factory_phone_number',
         ]
         extra_kwargs = {'password': {'write_only': True}}
+
+    def validate_password(self, value):
+        try:
+            validate_password(value)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(list(exc.messages))
+        return value
 
     def validate(self, attrs):
         role = attrs.get('role', CLIENT)

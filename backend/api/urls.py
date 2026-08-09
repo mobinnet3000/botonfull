@@ -2,7 +2,6 @@
 
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
-from rest_framework.authtoken.views import obtain_auth_token
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView, SpectacularRedocView
 
 from api.views import (
@@ -10,7 +9,7 @@ from api.views import (
     SamplingSeriesViewSet, SamplingSeriesPhotoViewSet, MoldViewSet,
     StructuralMemberViewSet, PourSeriesViewSet,
     TicketViewSet, TicketMessageViewSet,
-    UserRegistrationView, FullUserDataView, MeView,
+    LoginView, UserRegistrationView, FullUserDataView, MeView,
     FactoryViewSet, ClientViewSet,
     SampleTypeViewSet, TestTypeViewSet, AcceptanceCriteriaViewSet,
     LabRequestViewSet, TestExecutionViewSet,
@@ -53,7 +52,7 @@ router.register(r'users', AdminUserViewSet, basename='admin-users')
 urlpatterns = [
     path('', include(router.urls)),
     path('register/', UserRegistrationView.as_view(), name='register'),
-    path('login/', obtain_auth_token, name='login'),
+    path('login/', LoginView.as_view(), name='login'),
     path('full-data/', FullUserDataView.as_view(), name='full-data'),
     path('me/', MeView.as_view(), name='me'),
     path('dashboard/', DashboardView.as_view(), name='dashboard'),
