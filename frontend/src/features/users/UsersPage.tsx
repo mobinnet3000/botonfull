@@ -21,6 +21,7 @@ const schema = z.object({
   last_name: z.string().optional(),
   email: z.string().email().optional().or(z.literal('')),
   role: z.string().optional(),
+  phone_number: z.string().optional(),
   password: z.string().optional(),
   is_active: z.boolean().optional(),
 });
@@ -38,6 +39,7 @@ export default function UsersPage() {
     { field: 'last_name', headerName: 'نام خانوادگی', width: 140 },
     { field: 'email', headerName: 'ایمیل', width: 220 },
     { field: 'role_display', headerName: 'نقش', width: 170 },
+    { field: 'phone_number', headerName: 'تلفن', width: 130 },
     { field: 'is_active', headerName: 'فعال', width: 90, renderCell: (p) => (p.value ? 'بله' : 'خیر') },
     { field: 'date_joined', headerName: 'عضویت', width: 160, renderCell: (p) => formatDate(p.value as string) },
   ];
@@ -104,7 +106,10 @@ function UserForm({
             <TextInput<FormValues> name="last_name" label="نام خانوادگی" />
           </Stack>
           <TextInput<FormValues> name="email" label="ایمیل" />
-          <SelectInput<FormValues> name="role" label="نقش" options={ROLE_OPTIONS} />
+          <Stack direction="row" gap={2}>
+            <TextInput<FormValues> name="phone_number" label="شماره تماس" />
+            <SelectInput<FormValues> name="role" label="نقش" options={ROLE_OPTIONS} />
+          </Stack>
           {!record && <TextInput<FormValues> name="password" label="رمز عبور" />}
           <FormActions onCancel={onClose} loading={mutation.isPending} />
         </Stack>

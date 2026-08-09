@@ -1,9 +1,9 @@
-from rest_framework import viewsets
+﻿from rest_framework import viewsets
 
 from api.models import Equipment, MaintenanceRecord
 from api.serializers import EquipmentSerializer, MaintenanceRecordSerializer
 from api.access import scope_lab_catalog
-from api.roles import ADMIN, LAB_MANAGER, TECHNICIAN
+from api.roles import ADMIN, LAB_MANAGER, TECHNICIAN, OPERATOR
 from api.views.base import ScopedModelViewSet
 
 
@@ -19,7 +19,7 @@ class EquipmentViewSet(ScopedModelViewSet):
 
 
 class MaintenanceRecordViewSet(ScopedModelViewSet):
-    write_roles = (ADMIN, LAB_MANAGER, TECHNICIAN)
+    write_roles = (ADMIN, LAB_MANAGER, TECHNICIAN, OPERATOR)
     serializer_class = MaintenanceRecordSerializer
     filterset_fields = ['equipment', 'maintenance_type']
     search_fields = ['equipment__name', 'notes']

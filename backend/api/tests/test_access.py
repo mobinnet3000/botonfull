@@ -3,10 +3,10 @@ from datetime import timedelta
 from django.utils import timezone
 from rest_framework.test import APITestCase
 
-from api.models import Project, Sample, Factory, Equipment, TestExecution, TestType, Report
+from api.models import Project, ProjectMember, Sample, Factory, Equipment, TestExecution, TestType, Report
 from api.roles import (
     ADMIN, LAB_MANAGER, TECHNICIAN, FACTORY_MANAGER, SUPERVISOR, CLIENT,
-    QUALITY_MANAGER, ENGINEER,
+    QUALITY_MANAGER, ENGINEER, OPERATOR, REQUESTER,
 )
 from api.tests.test_roles import AuthBase
 
@@ -123,6 +123,87 @@ class AccessControlTests(AuthBase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(len(response.data['projects']), 1)
         self.assertEqual(response.data['user']['role'], CLIENT)
+
+
+class ProjectMemberTests(AuthBase):
+
+    def setUp(self):
+        self.lab, self.manager = self.make_lab()
+        self.operator = self.make_user('op1', role=OPERATOR, lab=self.lab)
+        self.requester = self.make_user('req1', role=REQUESTER)
+        self.supervisor = self.make_user('sup2', role=SUPERVISOR)
+        self.project = Project.objects.create(owner=self.lab, **project_data(self.lab))
+        self.other = Project.objects.create(owner=self.lab, **project_data(self.lab, file_number='F-999'))
+
+    def test_lab_manager_can_assign_multiple_members(self):
+        self.client.force_authenticate(self.manager)
+        for user, role in [
+            (self.operator, 'operator'),
+            (self.requester, 'requester'),
+            (self.supervisor, 'supervisor'),
+        ]:
+            response = self.client.post(f'/api/projects/{self.project.id}/members/', {'user': user.id, 'role': role}, format='json')
+            self.assertEqual(response.status_code, 201, response.data)
+        members = ProjectMember.objects.filter(project=self.project)
+        self.assertEqual(members.count(), 3)
+
+    def test_member_role_change_updates_not_duplicates(self):
+        self.client.force_authenticate(self.manager)
+        self.client.post(f'/api/projects/{self.project.id}/members/', {'user': self.operator.id, 'role': 'operator'}, format='json')
+        response = self.client.post(f'/api/projects/{self.project.id}/members/', {'user': self.operator.id, 'role': 'requester'}, format='json')
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertEqual(ProjectMember.objects.filter(project=self.project, user=self.operator).count(), 1)
+        self.assertEqual(ProjectMember.objects.get(project=self.project, user=self.operator).role, 'requester')
+
+    def test_supervisor_cannot_assign_members(self):
+        self.project.supervisor_user = self.supervisor
+        self.project.save()
+        self.client.force_authenticate(self.supervisor)
+        response = self.client.post(f'/api/projects/{self.project.id}/members/', {'user': self.operator.id, 'role': 'operator'}, format='json')
+        self.assertEqual(response.status_code, 403)
+
+    def test_requester_sees_only_member_projects(self):
+        ProjectMember.objects.create(project=self.project, user=self.requester, role='requester')
+        self.client.force_authenticate(self.requester)
+        response = self.client.get('/api/projects/')
+        self.assertEqual(response.data['count'], 1)
+        self.assertEqual(response.data['results'][0]['id'], self.project.id)
+
+    def test_operator_can_register_test_on_member_project(self):
+        ProjectMember.objects.create(project=self.project, user=self.operator, role='operator')
+        sample = Sample.objects.create(
+            project=self.project, date=timezone.now(), sampling_volume=70,
+            cement_grade='350', category='ستون1', weather_condition='آفتابی',
+            concrete_factory='پارس',
+        )
+        self.client.force_authenticate(self.operator)
+        response = self.client.post('/api/samples/', {
+            'project': self.project.id,
+            'date': timezone.now().isoformat(),
+            'sampling_volume': 70,
+            'cement_grade': '350',
+            'category': 'ستون1',
+            'weather_condition': 'آفتابی',
+            'concrete_factory': 'پارس',
+        }, format='json')
+        self.assertEqual(response.status_code, 201, response.data)
+
+    def test_operator_cannot_write_non_member_project(self):
+        sample = Sample.objects.create(
+            project=self.project, date=timezone.now(), sampling_volume=70,
+            cement_grade='350', category='ستون1', weather_condition='آفتابی',
+            concrete_factory='پارس',
+        )
+        self.client.force_authenticate(self.operator)
+        response = self.client.patch(f'/api/samples/{sample.id}/', {'status': 'testing'}, format='json')
+        self.assertEqual(response.status_code, 404)
+
+    def test_requester_cannot_delete_member(self):
+        ProjectMember.objects.create(project=self.project, user=self.requester, role='requester')
+        self.client.force_authenticate(self.requester)
+        member = ProjectMember.objects.get(project=self.project, user=self.requester)
+        response = self.client.delete(f'/api/projects/{self.project.id}/members/{member.id}/')
+        self.assertEqual(response.status_code, 403)
 
 
 class LabFeatureTests(AuthBase):

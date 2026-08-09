@@ -1,4 +1,4 @@
-from rest_framework import viewsets, permissions, parsers
+﻿from rest_framework import viewsets, permissions, parsers
 
 from api.models import SamplingSeries, SamplingSeriesPhoto
 from api.serializers import (
@@ -6,12 +6,12 @@ from api.serializers import (
     SamplingSeriesPhotoSerializer,
 )
 from api.access import scope_by_project
-from api.roles import ADMIN, LAB_MANAGER, TECHNICIAN
+from api.roles import ADMIN, LAB_MANAGER, TECHNICIAN, OPERATOR
 from api.views.base import ScopedModelViewSet
 
 
 class SamplingSeriesViewSet(ScopedModelViewSet):
-    write_roles = (ADMIN, LAB_MANAGER, TECHNICIAN)
+    write_roles = (ADMIN, LAB_MANAGER, TECHNICIAN, OPERATOR)
     parser_classes = [parsers.MultiPartParser, parsers.FormParser, parsers.JSONParser]
     search_fields = ['name', 'sample__code']
 
@@ -32,7 +32,7 @@ class SamplingSeriesViewSet(ScopedModelViewSet):
 
 
 class SamplingSeriesPhotoViewSet(ScopedModelViewSet):
-    write_roles = (ADMIN, LAB_MANAGER, TECHNICIAN)
+    write_roles = (ADMIN, LAB_MANAGER, TECHNICIAN, OPERATOR)
     serializer_class = SamplingSeriesPhotoSerializer
     parser_classes = [parsers.MultiPartParser, parsers.FormParser, parsers.JSONParser]
 

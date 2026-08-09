@@ -92,3 +92,23 @@ class UserForFullDataSerializer(serializers.ModelSerializer):
 class FullUserDataSerializer(serializers.Serializer):
     user = UserForFullDataSerializer()
     projects = ProjectReadSerializer(many=True, read_only=True)
+
+
+class MeSerializer(serializers.Serializer):
+    """به‌روزرسانی مشخصات کاربر جاری (پروفایل شخصی)."""
+    first_name = serializers.CharField(required=False, allow_blank=True)
+    last_name = serializers.CharField(required=False, allow_blank=True)
+    email = serializers.EmailField(required=False, allow_blank=True)
+    phone_number = serializers.CharField(required=False, allow_blank=True, default='')
+
+    def update(self, instance, validated_data):
+        from api.models import Profile
+        phone_number = validated_data.pop('phone_number', None)
+        for attr, value in validated_data.items():
+            setattr(instance, attr, value)
+        instance.save()
+        profile, _ = Profile.objects.get_or_create(user=instance)
+        if phone_number is not None:
+            profile.phone_number = phone_number
+        profile.save()
+        return instance

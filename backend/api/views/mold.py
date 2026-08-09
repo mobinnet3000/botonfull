@@ -1,19 +1,19 @@
-from rest_framework import viewsets, permissions, parsers
+﻿from rest_framework import viewsets, permissions, parsers
 from rest_framework.decorators import action
 from rest_framework.response import Response
-from django.db import transaction
+from django.db import models, transaction
 from django.utils import timezone
 
 from api.models import Mold
 from api.serializers import MoldSerializer
 from api.access import scope_by_project
-from api.roles import ADMIN, LAB_MANAGER, TECHNICIAN
+from api.roles import ADMIN, LAB_MANAGER, TECHNICIAN, OPERATOR
 from api.views.base import ScopedModelViewSet
 from api.filters import MoldFilter
 
 
 class MoldViewSet(ScopedModelViewSet):
-    write_roles = (ADMIN, LAB_MANAGER, TECHNICIAN)
+    write_roles = (ADMIN, LAB_MANAGER, TECHNICIAN, OPERATOR)
     serializer_class = MoldSerializer
     filterset_class = MoldFilter
     parser_classes = [parsers.MultiPartParser, parsers.FormParser, parsers.JSONParser]
@@ -102,3 +102,31 @@ class MoldViewSet(ScopedModelViewSet):
             count = allowed.update(technician_id=technician)
 
         return Response({'updated': count})
+
+    @action(detail=False, methods=['get'])
+    def groups(self, request):
+        """صف کار قالب‌ها: سطل‌های دیرکرد/امروز/فردا/آینده/تکمیل/ردشده."""
+        from datetime import timedelta
+
+        qs = self.filter_queryset(self.get_queryset())
+        now = timezone.now()
+        today = now.date()
+        tomorrow = today + timedelta(days=1)
+
+        done = models.Q(status__in=['completed', 'rejected']) | models.Q(breaking_load__gt=0)
+        buckets = {
+            'overdue': qs.filter(deadline__date__lt=today).exclude(done),
+            'due_today': qs.filter(deadline__date=today).exclude(done),
+            'due_tomorrow': qs.filter(deadline__date=tomorrow).exclude(done),
+            'upcoming': qs.filter(deadline__date__gt=tomorrow).exclude(done),
+            'completed': qs.filter(status='completed').filter(done),
+            'failed': qs.filter(status='rejected').filter(done),
+        }
+        result = {}
+        for key, bucket in buckets.items():
+            items = bucket.order_by('deadline')[:50]
+            result[key] = {
+                'count': bucket.count(),
+                'items': MoldSerializer(items, many=True, context={'request': request}).data,
+            }
+        return Response(result)

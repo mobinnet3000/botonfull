@@ -3,13 +3,13 @@ from rest_framework import viewsets
 from api.models import LabRequest
 from api.serializers import LabRequestSerializer
 from api.access import scope_by_project
-from api.roles import ADMIN, LAB_MANAGER, ENGINEER, RECEPTION
+from api.roles import ADMIN, LAB_MANAGER, ENGINEER, OPERATOR, REQUESTER, RECEPTION
 from api.filters import LabRequestFilter
 from api.views.base import ScopedModelViewSet
 
 
 class LabRequestViewSet(ScopedModelViewSet):
-    write_roles = (ADMIN, LAB_MANAGER, ENGINEER, RECEPTION)
+    write_roles = (ADMIN, LAB_MANAGER, ENGINEER, OPERATOR, REQUESTER, RECEPTION)
     serializer_class = LabRequestSerializer
     filterset_class = LabRequestFilter
     search_fields = ['request_number', 'project__project_name', 'comments']

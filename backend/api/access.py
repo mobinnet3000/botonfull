@@ -1,8 +1,10 @@
 """دسترسی و محدوده‌سازی کوئری‌ها بر اساس نقش کاربر."""
 
+from django.db.models import Q
+
 from api.roles import (
-    ADMIN, READONLY, FACTORY_MANAGER, SUPERVISOR, LAB_ROLES,
-    get_role,
+    ADMIN, READONLY, FACTORY_MANAGER, SUPERVISOR, CLIENT, OPERATOR,
+    LAB_ROLES, get_role,
 )
 
 LAB_MEMBER_ROLES = LAB_ROLES
@@ -26,6 +28,21 @@ def is_admin_or_readonly(user) -> bool:
     return get_role(user) in (ADMIN, READONLY)
 
 
+def member_project_q(user):
+    """عبارت فیلتر برای پروژه‌هایی که کاربر عضو یا مسئول آن‌هاست."""
+    from api.models import ProjectMember
+    member_ids = ProjectMember.objects.filter(user=user).values('project_id')
+    role = get_role(user)
+    q = Q(id__in=member_ids)
+    if role == FACTORY_MANAGER:
+        q |= Q(factory__manager=user)
+    if role == SUPERVISOR:
+        q |= Q(supervisor_user=user)
+    if role == CLIENT:
+        q |= Q(client_user=user)
+    return q
+
+
 def scope_projects(user, qs=None):
     from api.models import Project
     qs = qs if qs is not None else Project.objects.all()
@@ -37,9 +54,7 @@ def scope_projects(user, qs=None):
         return qs.filter(owner_id__in=lab_ids) if lab_ids else qs.none()
     if role == FACTORY_MANAGER:
         return qs.filter(factory__manager=user)
-    if role == SUPERVISOR:
-        return qs.filter(supervisor_user=user)
-    return qs.filter(client_user=user)
+    return qs.filter(member_project_q(user)).distinct()
 
 
 def scope_by_project(user, qs, project_lookup='project'):
@@ -85,6 +100,9 @@ def can_access_project(user, project) -> bool:
         return True
     if role in LAB_MEMBER_ROLES:
         return project.owner_id in user_lab_ids(user)
+    from api.models import ProjectMember
+    if ProjectMember.objects.filter(project=project, user=user).exists():
+        return True
     if role == FACTORY_MANAGER:
         return bool(project.factory_id and project.factory.manager_id == user.id)
     if role == SUPERVISOR:
@@ -94,9 +112,14 @@ def can_access_project(user, project) -> bool:
 
 def can_write_lab_resource(user, project) -> bool:
     """قابلیت نوشتن روی منابع وابسته به آزمایشگاه (نمونه، سری، آزمون و...)."""
+    from api.models import ProjectMember
     role = get_role(user)
     if role == ADMIN:
         return True
     if role in LAB_MEMBER_ROLES:
         return project is not None and project.owner_id in user_lab_ids(user)
+    if role == OPERATOR:
+        return project is not None and ProjectMember.objects.filter(
+            project=project, user=user, role='operator',
+        ).exists()
     return False

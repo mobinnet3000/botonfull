@@ -1,14 +1,14 @@
-from django.db import models
+﻿from django.db import models
 from rest_framework import viewsets, permissions, parsers
 from api.models import StructuralMember
 from api.serializers import StructuralMemberReadSerializer, StructuralMemberWriteSerializer
 from api.access import scope_by_project
-from api.roles import ADMIN, LAB_MANAGER, TECHNICIAN
+from api.roles import ADMIN, LAB_MANAGER, TECHNICIAN, OPERATOR
 from api.views.base import ScopedModelViewSet
 
 
 class StructuralMemberViewSet(ScopedModelViewSet):
-    write_roles = (ADMIN, LAB_MANAGER, TECHNICIAN)
+    write_roles = (ADMIN, LAB_MANAGER, TECHNICIAN, OPERATOR)
     search_fields = ['name', 'member_type']
 
     def get_queryset(self):

@@ -2,7 +2,7 @@ from django.contrib.auth.models import User
 from django.db.models import Prefetch
 
 from api.access import scope_projects
-from api.models import Project, Sample, SamplingSeries, Mold, Transaction, Ticket, TestExecution
+from api.models import Project, Sample, SamplingSeries, Transaction, Ticket, TestExecution
 
 
 class FullDataSelector:
@@ -20,12 +20,6 @@ class FullDataSelector:
                         Prefetch(
                             'series',
                             queryset=SamplingSeries.objects.prefetch_related(
-                                Prefetch('molds', queryset=Mold.objects.only(
-                                    'id', 'series', 'age_in_days', 'mass',
-                                    'breaking_load', 'created_at', 'completed_at',
-                                    'deadline', 'sample_identifier', 'extra_data',
-                                    'pre_break_image', 'post_break_image',
-                                )),
                                 'photos',
                             ).only(
                                 'id', 'sample', 'name', 'concrete_temperature',

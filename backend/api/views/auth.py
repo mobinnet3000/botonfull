@@ -5,7 +5,7 @@ from django.contrib.auth.models import User
 from drf_spectacular.utils import extend_schema
 
 from api.serializers import (
-    UserRegistrationSerializer, FullUserDataSerializer,
+    UserRegistrationSerializer, FullUserDataSerializer, MeSerializer,
 )
 from api.selectors import FullDataSelector
 
@@ -24,3 +24,22 @@ class FullUserDataView(APIView):
         data = FullDataSelector.get_full_user_data(request.user)
         serializer = FullUserDataSerializer(data)
         return Response(serializer.data)
+
+
+class MeView(APIView):
+    """مشاهده و ویرایش مشخصات کاربر جاری."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    @extend_schema(responses=FullUserDataSerializer)
+    def get(self, request, *args, **kwargs):
+        data = FullDataSelector.get_full_user_data(request.user)
+        serializer = FullUserDataSerializer(data)
+        return Response(serializer.data)
+
+    def patch(self, request, *args, **kwargs):
+        serializer = MeSerializer(request.user, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        data = FullDataSelector.get_full_user_data(request.user)
+        return Response(FullUserDataSerializer(data).data)

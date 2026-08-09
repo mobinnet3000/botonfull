@@ -3,16 +3,19 @@ from rest_framework import permissions
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
-from api.models import Project
-from api.serializers import ProjectReadSerializer, ProjectWriteSerializer, ProjectSettingsSerializer
+from api.models import Project, ProjectMember
+from api.serializers import (
+    ProjectReadSerializer, ProjectWriteSerializer, ProjectSettingsSerializer,
+    ProjectMemberSerializer,
+)
 from api.access import scope_projects
-from api.roles import ADMIN, LAB_MANAGER
+from api.roles import ADMIN, LAB_MANAGER, SUPERVISOR, get_role
 from api.filters import ProjectFilter
 from api.views.base import ScopedModelViewSet
 
 
 class ProjectViewSet(ScopedModelViewSet):
-    write_roles = (ADMIN, LAB_MANAGER)
+    write_roles = (ADMIN, LAB_MANAGER, SUPERVISOR)
     filterset_class = ProjectFilter
     search_fields = ['project_name', 'file_number', 'client_name', 'address', 'code']
     ordering_fields = ['created_at', 'project_name', 'status', 'priority', 'contract_price']
@@ -26,6 +29,7 @@ class ProjectViewSet(ScopedModelViewSet):
                 'settings',
                 'structural_members__pour_series__molds',
                 'transactions', 'lab_requests',
+                'members__user',
             )
         )
 
@@ -123,6 +127,33 @@ class ProjectViewSet(ScopedModelViewSet):
             'categories': categories,
             'monthly': monthly,
         })
+
+    @action(detail=True, methods=['get', 'post'])
+    def members(self, request, pk=None):
+        """مدیریت اعضای پروژه (مهندس ناظر، اپراتور، درخواست‌دهنده و...)."""
+        project = self.get_object()
+        if request.method == 'GET':
+            members = project.members.select_related('user').all()
+            return Response(ProjectMemberSerializer(members, many=True).data)
+
+        if get_role(request.user) not in (ADMIN, LAB_MANAGER):
+            return Response({'detail': 'فقط مدیر آزمایشگاه می‌تواند اعضای پروژه را مدیریت کند.'}, status=403)
+        serializer = ProjectMemberSerializer(data={**request.data, 'project': project.id})
+        serializer.is_valid(raise_exception=True)
+        member, _ = ProjectMember.objects.update_or_create(
+            project=project,
+            user=serializer.validated_data['user'],
+            defaults={'role': serializer.validated_data['role'], 'assigned_by': request.user},
+        )
+        return Response(ProjectMemberSerializer(member).data, status=201)
+
+    @action(detail=True, methods=['delete'], url_path='members/(?P<member_pk>[^/.]+)')
+    def member(self, request, pk=None, member_pk=None):
+        project = self.get_object()
+        if get_role(request.user) not in (ADMIN, LAB_MANAGER):
+            return Response({'detail': 'فقط مدیر آزمایشگاه می‌تواند اعضای پروژه را مدیریت کند.'}, status=403)
+        project.members.filter(pk=member_pk).delete()
+        return Response(status=204)
 
     def get_permissions(self):
         from api.permissions import RoleWritePermission

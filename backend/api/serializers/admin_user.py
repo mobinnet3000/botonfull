@@ -10,6 +10,7 @@ class AdminUserSerializer(serializers.ModelSerializer):
     role = serializers.ChoiceField(choices=ROLE_CHOICES, required=False)
     role_display = serializers.SerializerMethodField()
     password = serializers.CharField(write_only=True, required=False, allow_blank=True)
+    phone_number = serializers.CharField(source='profile.phone_number', required=False, allow_blank=True, default='')
     lab = serializers.PrimaryKeyRelatedField(
         queryset=LabProfile.objects.all(), required=False, allow_null=True,
     )
@@ -22,7 +23,7 @@ class AdminUserSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'username', 'email', 'first_name', 'last_name',
             'is_active', 'is_staff', 'role', 'role_display',
-            'password', 'lab', 'factory', 'date_joined',
+            'password', 'phone_number', 'lab', 'factory', 'date_joined',
         ]
         read_only_fields = ['id', 'date_joined']
         extra_kwargs = {'username': {'required': False}}
@@ -34,18 +35,26 @@ class AdminUserSerializer(serializers.ModelSerializer):
         role = validated_data.pop('role', CLIENT)
         lab = validated_data.pop('lab', None)
         factory = validated_data.pop('factory', None)
+        profile_data = validated_data.pop('profile', {})
+        phone_number = profile_data.pop('phone_number', '')
         password = validated_data.pop('password', None)
         user = User.objects.create_user(**validated_data) if password else User.objects.create(**validated_data)
         if password:
             user.set_password(password)
             user.save()
+        profile, _ = Profile.objects.get_or_create(user=user)
         ProfileService.ensure_profile(user, role=role, lab=lab, factory=factory)
+        if phone_number:
+            profile.phone_number = phone_number
+            profile.save()
         return user
 
     def update(self, instance, validated_data):
         role = validated_data.pop('role', None)
         lab = validated_data.pop('lab', None)
         factory = validated_data.pop('factory', None)
+        profile_data = validated_data.pop('profile', {})
+        phone_number = profile_data.pop('phone_number', None)
         password = validated_data.pop('password', None)
         for attr, value in validated_data.items():
             setattr(instance, attr, value)
@@ -59,5 +68,7 @@ class AdminUserSerializer(serializers.ModelSerializer):
             profile.lab = lab
         if factory is not None:
             profile.factory = factory
+        if phone_number is not None:
+            profile.phone_number = phone_number
         profile.save()
         return instance

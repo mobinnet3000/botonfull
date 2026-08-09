@@ -31,6 +31,14 @@ class ProjectFilter(django_filters.FilterSet):
 
 
 class SampleFilter(django_filters.FilterSet):
+    project = django_filters.NumberFilter(field_name='project', lookup_expr='exact')
+    status = django_filters.CharFilter(field_name='status', lookup_expr='exact')
+    concrete_factory = django_filters.CharFilter(field_name='concrete_factory', lookup_expr='icontains')
+    technician = django_filters.NumberFilter(field_name='technician', lookup_expr='exact')
+    sample_type = django_filters.NumberFilter(field_name='sample_type', lookup_expr='exact')
+    search = django_filters.CharFilter(method='filter_search')
+    test_status = django_filters.CharFilter(method='filter_test_status')
+
     class Meta:
         model = Sample
         fields = {
@@ -39,6 +47,37 @@ class SampleFilter(django_filters.FilterSet):
             'specimen_type': ['exact'],
             'date': ['gte', 'lte'],
         }
+
+    @staticmethod
+    def filter_search(queryset, name, value):
+        return queryset.filter(
+            models.Q(code__icontains=value) |
+            models.Q(barcode__icontains=value) |
+            models.Q(category__icontains=value) |
+            models.Q(concrete_factory__icontains=value) |
+            models.Q(project__project_name__icontains=value) |
+            models.Q(project__code__icontains=value) |
+            models.Q(pour_series__name__icontains=value) |
+            models.Q(pour_series__structural_member__name__icontains=value)
+        ).distinct()
+
+    @staticmethod
+    def filter_test_status(queryset, name, value):
+        now = timezone.now()
+        mold_done = models.Q(pour_series__molds__status__in=['completed', 'rejected']) | models.Q(pour_series__molds__breaking_load__gt=0)
+        if value == 'overdue':
+            return queryset.filter(
+                models.Q(pour_series__molds__deadline__lt=now) & ~mold_done
+            ).distinct()
+        if value == 'pending':
+            return queryset.filter(
+                models.Q(pour_series__molds__deadline__gte=now) & ~mold_done
+            ).distinct()
+        if value == 'completed':
+            return queryset.filter(mold_done).distinct()
+        if value == 'none':
+            return queryset.filter(pour_series__molds__isnull=True).distinct()
+        return queryset
 
 
 class MoldFilter(django_filters.FilterSet):
@@ -105,6 +144,11 @@ class LabRequestFilter(django_filters.FilterSet):
 
 
 class TestExecutionFilter(django_filters.FilterSet):
+    project = django_filters.NumberFilter(field_name='sample__project', lookup_expr='exact')
+    sample = django_filters.NumberFilter(field_name='sample', lookup_expr='exact')
+    operator = django_filters.NumberFilter(field_name='operator', lookup_expr='exact')
+    is_overdue = django_filters.BooleanFilter(method='filter_is_overdue')
+
     class Meta:
         model = TestExecution
         fields = {
@@ -115,6 +159,11 @@ class TestExecutionFilter(django_filters.FilterSet):
             'start_time': ['gte', 'lte'],
             'result': ['gte', 'lte'],
         }
+
+    @staticmethod
+    def filter_is_overdue(queryset, name, value):
+        overdue = models.Q(start_time__lt=timezone.now()) & ~models.Q(status='completed')
+        return queryset.filter(overdue) if value else queryset.exclude(overdue)
 
 
 class ReportFilter(django_filters.FilterSet):

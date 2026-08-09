@@ -1,7 +1,7 @@
 from django.db import transaction
 from django.utils import timezone
 
-from api.models import Project, StructuralMember, ProjectSettings
+from api.models import Project, ProjectMember, StructuralMember, ProjectSettings
 from api.services.sample_service import SampleService
 
 DEFAULT_MOLD_AGES = [7, 14, 28]
@@ -34,6 +34,29 @@ class ProjectService:
         SampleService.create_project_samples(project)
 
         return project
+
+    @staticmethod
+    @transaction.atomic
+    def sync_members(project: Project, members_data: list[dict], actor=None) -> None:
+        """هم‌سازی اعضای پروژه از داده {user, role}؛ کاربرهای ناآشنا نادیده گرفته می‌شوند."""
+        from django.contrib.auth.models import User
+        updates = []
+        for item in members_data:
+            user_id = item.get('user')
+            role = item.get('role')
+            if not user_id or not role:
+                continue
+            try:
+                user = User.objects.get(pk=user_id)
+            except User.DoesNotExist:
+                continue
+            ProjectMember.objects.update_or_create(
+                project=project, user=user,
+                defaults={'role': role, 'assigned_by': actor},
+            )
+            updates.append(user_id)
+        if updates:
+            ProjectMember.objects.filter(project=project).exclude(user_id__in=updates).delete()
 
     @staticmethod
     @transaction.atomic

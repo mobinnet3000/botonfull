@@ -1,9 +1,9 @@
-from rest_framework import viewsets, parsers
+﻿from rest_framework import viewsets, parsers
 from rest_framework.exceptions import ValidationError
 
 from api.models import AppFile, ActivityLog, Project, Sample, Report, TestExecution, LabRequest, Equipment
 from api.access import can_access_project, scope_by_project
-from api.roles import ADMIN, LAB_MANAGER, TECHNICIAN, RECEPTION, ENGINEER, READONLY, get_role
+from api.roles import ADMIN, LAB_MANAGER, TECHNICIAN, OPERATOR, RECEPTION, ENGINEER, READONLY, get_role
 from api.views.base import ScopedModelViewSet
 from api.serializers import AppFileSerializer, ActivityLogSerializer
 
@@ -18,7 +18,7 @@ FILE_TARGET_MODELS = {
 
 
 class AppFileViewSet(ScopedModelViewSet):
-    write_roles = (ADMIN, LAB_MANAGER, TECHNICIAN, RECEPTION, ENGINEER)
+    write_roles = (ADMIN, LAB_MANAGER, TECHNICIAN, OPERATOR, RECEPTION, ENGINEER)
     serializer_class = AppFileSerializer
     parser_classes = [parsers.MultiPartParser, parsers.FormParser]
     filterset_fields = ['content_type', 'object_id']

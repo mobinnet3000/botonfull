@@ -1,13 +1,31 @@
 from rest_framework import serializers
 
-from api.models import Project
+from api.models import Project, ProjectMember
 from api.services.project_service import ProjectService
 from api.serializers.structuralmember import StructuralMemberReadSerializer, StructuralMemberDetailSerializer
 from api.serializers.projectsettings import ProjectSettingsSerializer
 from api.serializers.transaction import TransactionSerializer
 
 
+class ProjectMemberSerializer(serializers.ModelSerializer):
+    username = serializers.CharField(source='user.username', read_only=True)
+    full_name = serializers.SerializerMethodField()
+    role_display = serializers.CharField(source='get_role_display', read_only=True)
+
+    class Meta:
+        model = ProjectMember
+        fields = ['id', 'project', 'user', 'username', 'full_name', 'role', 'role_display', 'assigned_by', 'created_at']
+        read_only_fields = ['id', 'project', 'assigned_by', 'created_at']
+
+    @staticmethod
+    def get_full_name(obj):
+        name = f'{obj.user.first_name} {obj.user.last_name}'.strip()
+        return name or obj.user.username
+
+
 class ProjectWriteSerializer(serializers.ModelSerializer):
+    members = ProjectMemberSerializer(many=True, required=False)
+
     class Meta:
         model = Project
         fields = [
@@ -24,15 +42,29 @@ class ProjectWriteSerializer(serializers.ModelSerializer):
             'contract_number', 'start_date', 'end_date',
             'status', 'priority', 'responsible_engineer', 'notes',
             'client_user', 'supervisor_user', 'factory',
-            'created_by',
+            'created_by', 'members',
         ]
         read_only_fields = ('owner', 'code', 'created_at', 'updated_at', 'created_by')
 
     def create(self, validated_data):
         request = self.context.get('request')
+        members_data = validated_data.pop('members', None)
         owner = validated_data.pop('owner', None)
         created_by = request.user if request and request.user.is_authenticated else None
-        return ProjectService.create_project(validated_data, owner, created_by=created_by)
+        project = ProjectService.create_project(validated_data, owner, created_by=created_by)
+        if members_data:
+            actor = request.user if request and request.user.is_authenticated else None
+            ProjectService.sync_members(project, members_data, actor)
+        return project
+
+    def update(self, instance, validated_data):
+        members_data = validated_data.pop('members', None)
+        project = super().update(instance, validated_data)
+        if members_data is not None:
+            request = self.context.get('request')
+            actor = request.user if request and request.user.is_authenticated else None
+            ProjectService.sync_members(project, members_data, actor)
+        return project
 
 
 class ProjectReadSerializer(ProjectWriteSerializer):
@@ -56,6 +88,7 @@ class ProjectReadSerializer(ProjectWriteSerializer):
     structural_members = serializers.SerializerMethodField()
     transactions = TransactionSerializer(many=True, read_only=True)
     settings = serializers.SerializerMethodField()
+    members = ProjectMemberSerializer(many=True, read_only=True)
 
     class Meta(ProjectWriteSerializer.Meta):
         fields = ProjectWriteSerializer.Meta.fields + [
@@ -63,7 +96,7 @@ class ProjectReadSerializer(ProjectWriteSerializer):
             'structural_members', 'transactions',
             'total_income', 'total_expense', 'balance',
             'member_count', 'pour_count', 'mold_count', 'tested_mold_count',
-            'settings',
+            'settings', 'members',
         ]
 
     @staticmethod

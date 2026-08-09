@@ -26,6 +26,7 @@ import {
   Description as ReportIcon,
   Download as ExportIcon,
   ChevronRight,
+  Group as MembersIcon,
 } from '@mui/icons-material';
 import { projectApi } from '../../core/services/projects';
 import { formatDate, formatNumber, downloadBlob, rowsToCsv } from '../../core/utils/format';
@@ -40,6 +41,7 @@ import { projectSettings } from './projectSettings';
 import { ProjectSettingsForm } from './ProjectSettingsForm';
 import { StructuralMemberDialog } from './StructuralMemberDialog';
 import { PourSeriesDialog } from './PourSeriesDialog';
+import { ProjectMembersDrawer } from './ProjectMembersDrawer';
 import { ProjectReportDialog, type ReportScope } from './ProjectReportDialog';
 import { AccountingTab } from './AccountingTab';
 import { MoldDetailDrawer } from '../molds/MoldDetailDrawer';
@@ -77,6 +79,7 @@ export default function ProjectHierarchyPage() {
   const [pourFor, setPourFor] = useState<number | null>(null);
   const [reportScope, setReportScope] = useState<{ scope: ReportScope; label: string; memberId?: number } | null>(null);
   const [moldId, setMoldId] = useState<number | null>(null);
+  const [membersOpen, setMembersOpen] = useState(false);
 
   const { data: project, isLoading } = useQuery({
     queryKey: ['projects', projectId],
@@ -175,6 +178,7 @@ export default function ProjectHierarchyPage() {
           addPour={() => setPourFor(members[0]?.id ?? null)}
           report={(scope) => setReportScope({ scope, label: scopeLabel(scope) })}
           onExport={exportCsv}
+          onMembers={() => setMembersOpen(true)}
         />
       </Stack>
 
@@ -262,6 +266,10 @@ export default function ProjectHierarchyPage() {
         )}
       </FormDrawer>
 
+      {membersOpen && (
+        <ProjectMembersDrawer projectId={project.id} projectName={project.project_name} onClose={() => setMembersOpen(false)} />
+      )}
+
       {moldId !== null && <MoldDetailDrawer moldId={moldId} onClose={() => setMoldId(null)} />}
     </Box>
   );
@@ -288,16 +296,21 @@ function ProjectActions({
   addPour,
   report,
   onExport,
+  onMembers,
 }: {
   settingsOpen: () => void;
   addMember: () => void;
   addPour: () => void;
   report: (scope: ReportScope) => void;
   onExport: () => void;
+  onMembers: () => void;
 }) {
   const [menu, setMenu] = useState<null | HTMLElement>(null);
   return (
     <Stack direction="row" gap={1} flexWrap="wrap">
+      <Button size="small" variant="outlined" startIcon={<MembersIcon />} onClick={onMembers}>
+        اعضا
+      </Button>
       <Button size="small" variant="outlined" startIcon={<SettingsIcon />} onClick={settingsOpen}>
         تنظیمات
       </Button>

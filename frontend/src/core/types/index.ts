@@ -4,6 +4,8 @@ export type Role =
   | 'quality_manager'
   | 'engineer'
   | 'technician'
+  | 'operator'
+  | 'requester'
   | 'reception'
   | 'client'
   | 'readonly'
@@ -77,6 +79,7 @@ export interface User {
   is_staff?: boolean;
   is_active?: boolean;
   date_joined?: string;
+  phone_number?: string;
   lab_profile: LabProfile | null;
   tickets?: Ticket[];
 }
@@ -141,6 +144,20 @@ export interface ProjectSettings {
   updated_at: string;
 }
 
+export type ProjectMemberRole = 'supervisor' | 'operator' | 'requester' | 'client';
+
+export interface ProjectMember {
+  id: number;
+  project: number;
+  user: number;
+  username: string;
+  full_name: string;
+  role: ProjectMemberRole;
+  role_display: string;
+  assigned_by: number | null;
+  created_at: string;
+}
+
 export interface Project {
   id: number;
   owner: number;
@@ -191,6 +208,7 @@ export interface Project {
   pour_count?: number;
   mold_count?: number;
   tested_mold_count?: number;
+  members?: ProjectMember[];
 }
 
 export type SampleStatus =
@@ -240,6 +258,12 @@ export interface Sample {
   received_by: number | null;
   age_in_days?: number | null;
   project_name?: string | null;
+  member_names?: string[];
+  mold_count?: number;
+  molds_pending?: number;
+  molds_overdue?: number;
+  molds_completed?: number;
+  has_overdue?: boolean;
   series?: SamplingSeries[];
   pour_series?: PourSeries[];
   test_executions?: TestExecution[];
@@ -297,6 +321,20 @@ export interface Mold {
   priority_display?: string;
   remaining_days?: number;
   is_overdue?: boolean;
+}
+
+export interface MoldGroup {
+  count: number;
+  items: Mold[];
+}
+
+export interface MoldGroups {
+  overdue: MoldGroup;
+  due_today: MoldGroup;
+  due_tomorrow: MoldGroup;
+  upcoming: MoldGroup;
+  completed: MoldGroup;
+  failed: MoldGroup;
 }
 
 export type TransactionType = 'income' | 'expense';
@@ -605,6 +643,23 @@ export interface TestExecution {
   approved_at: string | null;
   created_at: string;
   updated_at: string;
+  project_id?: number | null;
+  project_name?: string | null;
+  sample_date?: string | null;
+  member_names?: string[];
+  pour_names?: string[];
+}
+
+export interface TestSummary {
+  total: number;
+  planned: number;
+  in_progress: number;
+  completed: number;
+  pending_result: number;
+  approved: number;
+  rejected: number;
+  due_today: number;
+  overdue: number;
 }
 
 export type NotificationType =
@@ -672,6 +727,9 @@ export interface AdminUser {
   is_staff: boolean;
   role: Role;
   role_display: string;
+  phone_number?: string;
+  lab?: number | null;
+  factory?: number | null;
   date_joined: string;
 }
 

@@ -106,7 +106,16 @@ class AdminUserManagementTests(AuthBase):
         lab, manager = self.make_lab()
         self.client.force_authenticate(manager)
         response = self.client.get('/api/users/')
-        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.status_code, 200)
+
+    def test_lab_manager_can_manage_users(self):
+        lab, manager = self.make_lab()
+        self.client.force_authenticate(manager)
+        response = self.client.post('/api/users/', {
+            'username': 'operator1', 'password': 'pass12345', 'role': 'operator',
+        }, format='json')
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertEqual(get_role(User.objects.get(username='operator1')), 'operator')
 
     def test_admin_changes_role(self):
         admin = self.make_user('theadmin', role=ADMIN)

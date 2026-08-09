@@ -19,6 +19,13 @@ PROJECT_PRIORITY_CHOICES = [
     ('urgent', 'فوری'),
 ]
 
+PROJECT_MEMBER_ROLE_CHOICES = [
+    ('supervisor', 'مهندس ناظر'),
+    ('operator', 'اپراتور'),
+    ('requester', 'درخواست‌دهنده'),
+    ('client', 'کارفرما'),
+]
+
 
 class ProjectQuerySet(models.QuerySet):
     def active(self):
@@ -138,3 +145,36 @@ class Project(models.Model):
 
     def __str__(self) -> str:
         return self.project_name
+
+
+class ProjectMember(models.Model):
+    """عضویت و نقش هر کاربر در یک پروژه (چند نفر می‌توانند یک نقش داشته باشند)."""
+
+    project = models.ForeignKey(
+        Project, on_delete=models.CASCADE, related_name='members',
+        verbose_name='پروژه', db_index=True,
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+        related_name='project_memberships', verbose_name='کاربر', db_index=True,
+    )
+    role = models.CharField(
+        max_length=20, choices=PROJECT_MEMBER_ROLE_CHOICES,
+        default='requester', verbose_name='نقش در پروژه',
+    )
+    assigned_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='assigned_members', verbose_name='ثبت‌کننده',
+    )
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name='تاریخ عضویت')
+
+    class Meta:
+        verbose_name = 'عضو پروژه'
+        verbose_name_plural = 'اعضای پروژه'
+        ordering = ['role', 'user__username']
+        constraints = [
+            models.UniqueConstraint(fields=['project', 'user'], name='uniq_project_member'),
+        ]
+
+    def __str__(self) -> str:
+        return f'{self.project} - {self.user.username} ({self.role})'

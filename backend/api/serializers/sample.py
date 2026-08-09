@@ -1,5 +1,6 @@
 from rest_framework import serializers
 from django.core.exceptions import ValidationError
+from django.utils import timezone
 
 from api.models import Sample, SamplingSeries
 from api.validators import validate_specimen_type
@@ -65,3 +66,59 @@ class SampleReadSerializer(SampleWriteSerializer):
         fields = SampleWriteSerializer.Meta.fields + [
             'age_in_days', 'sample_type_name', 'project_name', 'pour_series', 'series',
         ]
+
+    @staticmethod
+    def _molds(obj):
+        return [m for p in obj.pour_series.all() for m in p.molds.all()]
+
+    @staticmethod
+    def _is_overdue(m):
+        return bool(m.deadline) and m.deadline.date() < timezone.now().date() and not m.is_done
+
+
+class SampleListSerializer(SampleReadSerializer):
+    """Serializer سبک برای لیست نمونه‌ها؛ بدون تو در توی سنگین، به همراه شمارش قالب‌ها."""
+
+    project_name = serializers.CharField(source='project.project_name', read_only=True, default=None)
+    member_names = serializers.SerializerMethodField()
+    mold_count = serializers.SerializerMethodField()
+    molds_pending = serializers.SerializerMethodField()
+    molds_overdue = serializers.SerializerMethodField()
+    molds_completed = serializers.SerializerMethodField()
+    has_overdue = serializers.SerializerMethodField()
+
+    class Meta(SampleReadSerializer.Meta):
+        fields = [
+            'id', 'code', 'barcode', 'project', 'project_name', 'category',
+            'status', 'status_display', 'date', 'casting_date',
+            'sampling_volume', 'cement_grade', 'cement_type',
+            'specimen_type', 'specimen_size', 'concrete_factory',
+            'current_location', 'sampling_location', 'age_in_days',
+            'member_names', 'mold_count', 'molds_pending', 'molds_overdue',
+            'molds_completed', 'has_overdue',
+        ]
+        read_only_fields = fields
+
+    def get_member_names(self, obj):
+        seen, out = set(), []
+        for p in obj.pour_series.all():
+            name = p.structural_member.name
+            if name and name not in seen:
+                seen.add(name)
+                out.append(name)
+        return out[:3]
+
+    def get_mold_count(self, obj):
+        return len(self._molds(obj))
+
+    def get_molds_pending(self, obj):
+        return sum(1 for m in self._molds(obj) if not m.is_done and not self._is_overdue(m))
+
+    def get_molds_overdue(self, obj):
+        return sum(1 for m in self._molds(obj) if self._is_overdue(m))
+
+    def get_molds_completed(self, obj):
+        return sum(1 for m in self._molds(obj) if m.is_done)
+
+    def get_has_overdue(self, obj):
+        return any(self._is_overdue(m) for m in self._molds(obj))

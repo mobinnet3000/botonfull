@@ -6,7 +6,7 @@ import { usePageTitle } from '../../core/hooks/usePageTitle';
 import { ROLE_LABELS } from '../../core/auth/roles';
 import { FormActions } from '../../shared/components/form/FormActions';
 import { useMutation } from '@tanstack/react-query';
-import { profileApi } from '../../core/services/platform';
+import { meApi } from '../../core/services/platform';
 import { useSnackbar } from 'notistack';
 import { getErrorMessage } from '../../core/api/client';
 
@@ -75,19 +75,22 @@ export default function ProfilePage() {
 }
 
 function ProfileForm() {
-  const { user } = useAuth();
+  const { user, refresh } = useAuth();
   const { enqueueSnackbar } = useSnackbar();
   const methods = useForm({
     defaultValues: {
-      first_name: user?.first_name,
-      last_name: user?.last_name,
-      email: user?.email,
+      first_name: user?.first_name ?? '',
+      last_name: user?.last_name ?? '',
+      email: user?.email ?? '',
+      phone_number: user?.phone_number ?? '',
     },
   });
   const mutation = useMutation({
-    mutationFn: (d: { first_name?: string; last_name?: string; email?: string }) =>
-      user?.lab_profile ? profileApi.update(user.lab_profile.id, d) : Promise.resolve(),
-    onSuccess: () => enqueueSnackbar('ذخیره شد', { variant: 'success' }),
+    mutationFn: (d: { first_name?: string; last_name?: string; email?: string; phone_number?: string }) => meApi.update(d),
+    onSuccess: async () => {
+      enqueueSnackbar('ذخیره شد', { variant: 'success' });
+      await refresh();
+    },
     onError: (err) => enqueueSnackbar(getErrorMessage(err), { variant: 'error' }),
   });
   return (
@@ -98,7 +101,10 @@ function ProfileForm() {
             <TextField label="نام" {...methods.register('first_name')} fullWidth size="small" />
             <TextField label="نام خانوادگی" {...methods.register('last_name')} fullWidth size="small" />
           </Stack>
-          <TextField label="ایمیل" {...methods.register('email')} fullWidth size="small" />
+          <Stack direction="row" gap={2}>
+            <TextField label="ایمیل" {...methods.register('email')} fullWidth size="small" />
+            <TextField label="شماره تماس" {...methods.register('phone_number')} fullWidth size="small" />
+          </Stack>
           <FormActions onCancel={() => methods.reset()} loading={mutation.isPending} />
         </Stack>
       </form>

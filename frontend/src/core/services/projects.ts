@@ -1,6 +1,6 @@
 import { listResource, getResource, createResource, updateResource, patchResource, removeResource } from './core';
 import { apiRequest } from '../api/client';
-import type { Project, ProjectSettings, AccountingData } from '../types';
+import type { Project, ProjectSettings, ProjectMember, AccountingData } from '../types';
 
 const projects = '/projects/';
 
@@ -15,4 +15,10 @@ export const projectApi = {
     apiRequest<ProjectSettings>({ method: 'PATCH', url: `${projects}${id}/settings/`, data: payload }),
   accounting: (id: number) =>
     apiRequest<AccountingData>({ method: 'GET', url: `${projects}${id}/accounting/` }),
+  members: (id: number) =>
+    apiRequest<ProjectMember[]>({ method: 'GET', url: `${projects}${id}/members/` }),
+  addMember: (id: number, payload: { user: number; role: string }) =>
+    apiRequest<ProjectMember>({ method: 'POST', url: `${projects}${id}/members/`, data: payload }),
+  removeMember: (id: number, memberId: number) =>
+    apiRequest<unknown>({ method: 'DELETE', url: `${projects}${id}/members/${memberId}/` }),
 };

@@ -3,12 +3,14 @@ import { apiRequest } from '../api/client';
 import type {
   LabRequest,
   TestExecution,
+  TestSummary,
   Equipment,
   MaintenanceRecord,
   CuringTank,
   CuringRecord,
   SamplingSeries,
   Mold,
+  MoldGroups,
   SamplingSeriesPhoto,
   StructuralMember,
   PourSeries,
@@ -70,6 +72,8 @@ export const moldApi = {
     apiRequest<{ updated: number }>({ method: 'POST', url: '/molds/bulk_update/', data: payload }),
   assign: (payload: { ids: number[]; technician: number }) =>
     apiRequest<{ updated: number }>({ method: 'POST', url: '/molds/assign/', data: payload }),
+  groups: (params?: Record<string, string | number | boolean | undefined>) =>
+    apiRequest<MoldGroups>({ method: 'GET', url: '/molds/groups/', params }),
 };
 
 export const requestApi = {
@@ -92,6 +96,8 @@ export const testExecutionApi = {
     apiRequest<TestExecution>({ method: 'POST', url: `test-executions/${id}/approve/` })),
   reject: (id: number) => import('../api/client').then(({ apiRequest }) =>
     apiRequest<TestExecution>({ method: 'POST', url: `test-executions/${id}/reject/` })),
+  summary: (params?: Record<string, string | number | boolean | undefined>) =>
+    apiRequest<TestSummary>({ method: 'GET', url: '/test-executions/summary/', params }),
 };
 
 export const equipmentApi = {

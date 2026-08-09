@@ -33,6 +33,12 @@ export const userApi = {
   remove: (id: number) => apiRequest<unknown>({ method: 'DELETE', url: `users/${id}/` }),
 };
 
+export const meApi = {
+  get: () => apiRequest<import('../types').FullUserData>({ method: 'GET', url: 'me/' }),
+  update: (payload: { first_name?: string; last_name?: string; email?: string; phone_number?: string }) =>
+    apiRequest<import('../types').FullUserData>({ method: 'PATCH', url: 'me/', data: payload }),
+};
+
 export const dashboardApi = {
   stats: () => apiRequest<DashboardStats>({ method: 'GET', url: 'dashboard/' }),
 };

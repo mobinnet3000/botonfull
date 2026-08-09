@@ -90,7 +90,7 @@ const NAV: NavItem[] = [
   { key: 'notifications', label: 'nav.notifications', icon: <NotifIcon />, path: '/notifications' },
   { key: 'files', label: 'nav.files', icon: <FileIcon />, path: '/files' },
   { key: 'activity', label: 'nav.activity', icon: <ActivityIcon />, path: '/activity', roles: ['admin'] },
-  { key: 'users', label: 'nav.users', icon: <UsersIcon />, path: '/users', roles: ['admin'] },
+  { key: 'users', label: 'nav.users', icon: <UsersIcon />, path: '/users', roles: ['admin', 'lab_manager'] },
   { key: 'settings', label: 'nav.settings', icon: <SettingsIcon />, path: '/settings' },
 ];
 

@@ -3,7 +3,16 @@ import { listResource, getResource, createResource, updateResource, patchResourc
 import type { CalendarSchedule, Transaction } from '../types';
 
 export const calendarApi = {
-  schedule: (params: { from?: string; to?: string } = {}) =>
+  schedule: (params: {
+    from?: string;
+    to?: string;
+    project?: string;
+    member?: string;
+    pour?: string;
+    status?: string;
+    priority?: string;
+    technician?: string;
+  } = {}) =>
     apiRequest<CalendarSchedule>({ method: 'GET', url: '/calendar/schedule/', params }),
 };
 

@@ -44,6 +44,25 @@ class CalendarScheduleView(APIView):
             .order_by('deadline')
         )
 
+        project = request.query_params.get('project')
+        member = request.query_params.get('member')
+        pour = request.query_params.get('pour')
+        status = request.query_params.get('status')
+        priority = request.query_params.get('priority')
+        technician = request.query_params.get('technician')
+        if project:
+            molds = molds.filter(pour_series__structural_member__project_id=project)
+        if member:
+            molds = molds.filter(pour_series__structural_member_id=member)
+        if pour:
+            molds = molds.filter(pour_series_id=pour)
+        if status:
+            molds = molds.filter(status=status)
+        if priority:
+            molds = molds.filter(priority=priority)
+        if technician:
+            molds = molds.filter(technician_id=technician)
+
         mold_serializer = MoldSerializer(molds, many=True, context={'request': request})
 
         days: dict[str, dict] = {}

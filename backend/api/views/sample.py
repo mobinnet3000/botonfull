@@ -1,15 +1,15 @@
-from rest_framework import viewsets, permissions, parsers
+﻿from rest_framework import viewsets, permissions, parsers
 from api.models import Sample
-from api.serializers import SampleReadSerializer, SampleWriteSerializer, ActivityLogSerializer
+from api.serializers import SampleReadSerializer, SampleListSerializer, SampleWriteSerializer, ActivityLogSerializer
 from api.access import scope_by_project
-from api.roles import ADMIN, LAB_MANAGER, TECHNICIAN, RECEPTION
+from api.roles import ADMIN, LAB_MANAGER, TECHNICIAN, OPERATOR, OPERATOR, RECEPTION
 from api.views.base import ScopedModelViewSet
 from api.audit import log_activity
 from api.filters import SampleFilter
 
 
 class SampleViewSet(ScopedModelViewSet):
-    write_roles = (ADMIN, LAB_MANAGER, TECHNICIAN, RECEPTION)
+    write_roles = (ADMIN, LAB_MANAGER, TECHNICIAN, OPERATOR, RECEPTION)
     filterset_class = SampleFilter
     search_fields = ['code', 'barcode', 'category', 'concrete_factory', 'cement_grade']
     ordering_fields = ['date', 'status', 'age_in_days']
@@ -20,6 +20,8 @@ class SampleViewSet(ScopedModelViewSet):
             Sample.objects.select_related('project', 'sample_type', 'technician'),
             'project',
         )
+        if self.action == 'list':
+            return qs.prefetch_related('pour_series__structural_member', 'pour_series__molds')
         return qs.prefetch_related(
             'series__photos',
             'pour_series__molds',
@@ -27,7 +29,9 @@ class SampleViewSet(ScopedModelViewSet):
         )
 
     def get_serializer_class(self):
-        if self.action in ['list', 'retrieve']:
+        if self.action == 'list':
+            return SampleListSerializer
+        if self.action in ['retrieve']:
             return SampleReadSerializer
         return SampleWriteSerializer
 
