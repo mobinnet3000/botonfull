@@ -8,6 +8,7 @@ NOTIFICATION_TYPE_CHOICES = [
     ('report_approved', 'تأیید گزارش'),
     ('report_reviewed', 'بازبینی گزارش'),
     ('project_update', 'بروزرسانی پروژه'),
+    ('membership_invite', 'درخواست عضویت'),
     ('general', 'عمومی'),
 ]
 
@@ -25,6 +26,7 @@ class Notification(models.Model):
     message = models.TextField(blank=True, verbose_name='متن')
     link = models.CharField(max_length=500, blank=True, verbose_name='لینک')
     is_read = models.BooleanField(default=False, verbose_name='خوانده شده')
+    metadata = models.JSONField(default=dict, blank=True, verbose_name='داده‌های افزوده')
     created_at = models.DateTimeField(auto_now_add=True, verbose_name='تاریخ')
 
     class Meta:

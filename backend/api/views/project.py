@@ -2,16 +2,39 @@ from django.db import models
 from rest_framework import permissions
 from rest_framework.decorators import action
 from rest_framework.response import Response
+from rest_framework.views import APIView
 
-from api.models import Project, ProjectMember
+from api.models import Project, ProjectMember, ProjectMembershipRequest
 from api.serializers import (
     ProjectReadSerializer, ProjectWriteSerializer, ProjectSettingsSerializer,
-    ProjectMemberSerializer,
+    ProjectMemberSerializer, ProjectMembershipRequestSerializer,
 )
 from api.access import scope_projects
 from api.roles import ADMIN, LAB_MANAGER, SUPERVISOR, get_role
 from api.filters import ProjectFilter
 from api.views.base import ScopedModelViewSet
+
+
+class MembershipRequestActionView(APIView):
+    """پاسخ کاربر دعوت‌شده به درخواست عضویت پروژه."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, pk, action):
+        if action not in ('accept', 'reject'):
+            return Response({'detail': 'اقدام نامعتبر است.'}, status=400)
+        from api.models import ProjectMembershipRequest
+        try:
+            req = ProjectMembershipRequest.objects.get(pk=pk)
+        except ProjectMembershipRequest.DoesNotExist:
+            return Response({'detail': 'درخواست یافت نشد.'}, status=404)
+        if request.user.id != req.user_id and get_role(request.user) != ADMIN:
+            return Response({'detail': 'این درخواست برای شما ثبت نشده است.'}, status=403)
+        if req.status != 'pending':
+            return Response({'detail': 'به این درخواست قبلاً پاسخ داده شده است.'}, status=400)
+        from api.services.project_service import ProjectService
+        ProjectService.respond_membership_invitation(req, accept=action == 'accept')
+        return Response({'detail': 'انجام شد.', 'status': 'accepted' if action == 'accept' else 'rejected'})
 
 
 class ProjectViewSet(ScopedModelViewSet):
@@ -154,6 +177,56 @@ class ProjectViewSet(ScopedModelViewSet):
             return Response({'detail': 'فقط مدیر آزمایشگاه می‌تواند اعضای پروژه را مدیریت کند.'}, status=403)
         project.members.filter(pk=member_pk).delete()
         return Response(status=204)
+
+    @action(detail=True, methods=['get'])
+    def candidates(self, request, pk=None):
+        """جستجوی کاربران برای دعوت؛ فقط اطلاعات عمومی (بدون ایمیل/شماره)."""
+        project = self.get_object()
+        if get_role(request.user) not in (ADMIN, LAB_MANAGER):
+            return Response({'detail': 'غیرمجاز.'}, status=403)
+        from django.contrib.auth.models import User
+        q = request.query_params.get('q', '').strip()
+        existing = set(project.members.values_list('user_id', flat=True))
+        pending = set(project.membership_requests.filter(status='pending').values_list('user_id', flat=True))
+        qs = User.objects.filter(is_active=True).exclude(id__in=existing | pending)
+        if q:
+            qs = qs.filter(
+                models.Q(username__icontains=q) |
+                models.Q(first_name__icontains=q) |
+                models.Q(last_name__icontains=q)
+            )
+        users = qs.order_by('username')[:20]
+        return Response([
+            {'id': u.id, 'username': u.username,
+             'full_name': (f'{u.first_name} {u.last_name}'.strip() or u.username)}
+            for u in users
+        ])
+
+    @action(detail=True, methods=['get', 'post'])
+    def requests(self, request, pk=None):
+        """درخواست‌های عضویت پروژه و ارسال درخواست جدید به یک کاربر."""
+        project = self.get_object()
+        if request.method == 'GET':
+            qs = project.membership_requests.select_related('user', 'project').all()
+            if get_role(request.user) not in (ADMIN, LAB_MANAGER, SUPERVISOR):
+                qs = qs.filter(user=request.user)
+            return Response(ProjectMembershipRequestSerializer(qs, many=True).data)
+
+        if get_role(request.user) not in (ADMIN, LAB_MANAGER):
+            return Response({'detail': 'فقط مدیر آزمایشگاه می‌تواند درخواست عضویت بفرستد.'}, status=403)
+        user_id = request.data.get('user')
+        role = request.data.get('role')
+        from django.contrib.auth.models import User
+        try:
+            user = User.objects.get(pk=user_id, is_active=True)
+        except User.DoesNotExist:
+            return Response({'detail': 'کاربر یافت نشد.'}, status=400)
+        from api.services.project_service import ProjectService
+        try:
+            req = ProjectService.send_membership_invite(project, user, role, actor=request.user)
+        except ValueError as e:
+            return Response({'detail': str(e)}, status=400)
+        return Response(ProjectMembershipRequestSerializer(req).data, status=201)
 
     def get_permissions(self):
         from api.permissions import RoleWritePermission

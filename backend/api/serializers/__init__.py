@@ -6,7 +6,10 @@ from api.serializers.admin_user import AdminUserSerializer
 from api.serializers.lab_profile import LabProfileSerializer
 from api.serializers.factory import FactorySerializer
 from api.serializers.client import ClientSerializer
-from api.serializers.project import ProjectWriteSerializer, ProjectReadSerializer, ProjectMemberSerializer
+from api.serializers.project import (
+    ProjectWriteSerializer, ProjectReadSerializer, ProjectMemberSerializer,
+    ProjectMembershipRequestSerializer,
+)
 from api.serializers.sample import SampleWriteSerializer, SampleReadSerializer, SampleListSerializer
 from api.serializers.catalog import SampleTypeSerializer, TestTypeSerializer, AcceptanceCriteriaSerializer
 from api.serializers.sampling_series import (
@@ -39,6 +42,7 @@ __all__ = [
     'ProjectWriteSerializer',
     'ProjectReadSerializer',
     'ProjectMemberSerializer',
+    'ProjectMembershipRequestSerializer',
     'SampleWriteSerializer',
     'SampleReadSerializer',
     'SampleListSerializer',

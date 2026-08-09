@@ -2,7 +2,7 @@ from api.models.lab_profile import LabProfile
 from api.models.profile import Profile
 from api.models.factory import Factory
 from api.models.client import Client
-from api.models.project import Project, ProjectMember
+from api.models.project import Project, ProjectMember, ProjectMembershipRequest
 from api.models.sample import Sample
 from api.models.sample_type import SampleType
 from api.models.sampling_series import SamplingSeries, SamplingSeriesPhoto
@@ -29,6 +29,7 @@ __all__ = [
     'Client',
     'Project',
     'ProjectMember',
+    'ProjectMembershipRequest',
     'Sample',
     'SampleType',
     'SamplingSeries',

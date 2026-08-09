@@ -1,8 +1,8 @@
-from api.views.auth import UserRegistrationView, FullUserDataView, MeView
+from api.views.auth import UserRegistrationView, FullUserDataView, MeView, ChangePasswordView
 from api.views.lab_profile import LabProfileViewSet
 from api.views.factory import FactoryViewSet
 from api.views.client import ClientViewSet
-from api.views.project import ProjectViewSet
+from api.views.project import ProjectViewSet, MembershipRequestActionView
 from api.views.sample import SampleViewSet
 from api.views.sampling_series import SamplingSeriesViewSet, SamplingSeriesPhotoViewSet
 from api.views.mold import MoldViewSet
@@ -20,16 +20,20 @@ from api.views.notification import NotificationViewSet
 from api.views.file import AppFileViewSet, ActivityLogViewSet
 from api.views.admin import AdminUserViewSet
 from api.views.dashboard import DashboardView, QcAnalysisView
+from api.views.analytics import AnalyticsView
+from api.views.qc import QcSummaryView
 from api.views.calendar import CalendarScheduleView
 
 __all__ = [
     'UserRegistrationView',
     'FullUserDataView',
     'MeView',
+    'ChangePasswordView',
     'LabProfileViewSet',
     'FactoryViewSet',
     'ClientViewSet',
     'ProjectViewSet',
+    'MembershipRequestActionView',
     'SampleViewSet',
     'SamplingSeriesViewSet',
     'SamplingSeriesPhotoViewSet',
@@ -55,5 +59,7 @@ __all__ = [
     'AdminUserViewSet',
     'DashboardView',
     'QcAnalysisView',
+    'AnalyticsView',
+    'QcSummaryView',
     'CalendarScheduleView',
 ]
