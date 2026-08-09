@@ -1,4 +1,4 @@
-import { Component, type ReactNode } from 'react';
+import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { Box, Button, Typography } from '@mui/material';
 
 export class AppErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
@@ -8,6 +8,9 @@ export class AppErrorBoundary extends Component<{ children: ReactNode }, { error
   }
   static getDerivedStateFromError(error: Error) {
     return { error };
+  }
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error('[AppErrorBoundary]', error, info.componentStack);
   }
   render() {
     if (this.state.error) {

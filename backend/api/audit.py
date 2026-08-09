@@ -1,8 +1,11 @@
+import logging
 import threading
 
 from django.db import transaction
 
 from api.models import ActivityLog
+
+logger = logging.getLogger(__name__)
 
 _local = threading.local()
 
@@ -50,5 +53,8 @@ def log_activity(action, obj, old=None, new=None, user=None, ip=''):
                 ip=ip or None,
             )
     except Exception:
-        # لاگ نباید جریان اصلی را مختل کند
-        pass
+        # لاگ فعالیت نباید جریان اصلی را مختل کند، اما خطا باید ثبت شود
+        logger.exception(
+            'Failed to write activity log (action=%s, object=%s#%s)',
+            action, obj._meta.label, getattr(obj, 'pk', None),
+        )

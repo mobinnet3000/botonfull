@@ -1,3 +1,4 @@
+import logging
 from io import BytesIO
 
 from django.http import HttpResponse
@@ -18,6 +19,8 @@ from api.filters import ReportFilter
 from api.services.report_service import ReportService
 from api.permissions import ReportApprovalPermission
 from api.audit import log_activity
+
+logger = logging.getLogger(__name__)
 
 
 class ReportViewSet(ScopedModelViewSet):
@@ -91,8 +94,13 @@ def _register_persian_font(c) -> str:
     """ثبت فونت فارسی برای گزارش PDF؛ در نبود فونت از Helvetica استفاده می‌کند."""
     from pathlib import Path
     font_path = Path(__file__).resolve().parent.parent.parent / 'utils' / 'fonts' / 'Vazirmatn-Regular.ttf'
-    if font_path.exists():
+    if not font_path.exists():
+        logger.warning('Persian PDF font not found at %s; falling back to Helvetica', font_path)
+        return 'Helvetica'
+    try:
         if 'Vazirmatn' not in pdfmetrics.getRegisteredFontNames():
             pdfmetrics.registerFont(TTFont('Vazirmatn', str(font_path)))
-        return 'Vazirmatn'
-    return 'Helvetica'
+    except Exception:
+        logger.exception('Failed to register Persian PDF font %s; falling back to Helvetica', font_path)
+        return 'Helvetica'
+    return 'Vazirmatn'

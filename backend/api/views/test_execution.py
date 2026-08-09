@@ -1,4 +1,5 @@
 ﻿from rest_framework.decorators import action
+from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from django.utils import timezone
 
@@ -59,7 +60,7 @@ class TestExecutionViewSet(ScopedModelViewSet):
     def approve(self, request, pk=None):
         test = self.get_object()
         if test.result_status == 'approved':
-            return Response({'detail': 'نتیجه قبلاً تأیید شده است.'}, status=400)
+            raise ValidationError({'result_status': 'نتیجه قبلاً تأیید شده است.'})
         test = ReportService.approve_test(test, request.user)
         log_activity('approval', test, new={'result_status': 'approved'})
         return Response(TestExecutionSerializer(test, context={'request': request}).data)

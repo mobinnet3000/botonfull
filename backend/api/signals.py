@@ -1,3 +1,5 @@
+import logging
+
 from django.contrib.auth.models import User
 from django.contrib.auth.signals import user_logged_in
 from django.db.models.signals import post_save, pre_save, post_delete
@@ -6,6 +8,8 @@ from django.dispatch import receiver
 from api.models import Profile, Sample, Project, Client, Report, Equipment, TestExecution
 from api.roles import ADMIN, CLIENT
 from api.audit import log_activity
+
+logger = logging.getLogger(__name__)
 
 
 @receiver(post_save, sender=User)
@@ -59,8 +63,11 @@ def _pick(instance) -> dict:
             if field.get_internal_type() in ('FileField', 'ImageField'):
                 value = value.name if value else None
             data[field.name] = _json_safe(value)
-        except Exception:
-            pass
+        except (AttributeError, ValueError) as exc:
+            logger.warning(
+                'Skipping field %s.%s in audit snapshot: %s',
+                instance._meta.label, field.name, exc,
+            )
     return data
 
 
@@ -73,7 +80,7 @@ def capture_old(sender, instance, **kwargs):
     try:
         _pre_values[instance.pk] = _pick(sender.objects.get(pk=instance.pk))
     except sender.DoesNotExist:
-        pass
+        logger.debug('No stored row for %s#%s; audit will treat it as new', sender.__name__, instance.pk)
 
 
 @receiver(post_save)

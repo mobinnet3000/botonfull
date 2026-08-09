@@ -1,6 +1,7 @@
 from django.db import models
 from rest_framework import permissions
 from rest_framework.decorators import action
+from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.response import Response
 
 from api.models import Project, ProjectMember
@@ -137,7 +138,7 @@ class ProjectViewSet(ScopedModelViewSet):
             return Response(ProjectMemberSerializer(members, many=True).data)
 
         if get_role(request.user) not in (ADMIN, LAB_MANAGER):
-            return Response({'detail': 'فقط مدیر آزمایشگاه می‌تواند اعضای پروژه را مدیریت کند.'}, status=403)
+            raise PermissionDenied('فقط مدیر آزمایشگاه می‌تواند اعضای پروژه را مدیریت کند.')
         serializer = ProjectMemberSerializer(data={**request.data, 'project': project.id})
         serializer.is_valid(raise_exception=True)
         member, _ = ProjectMember.objects.update_or_create(
@@ -151,8 +152,10 @@ class ProjectViewSet(ScopedModelViewSet):
     def member(self, request, pk=None, member_pk=None):
         project = self.get_object()
         if get_role(request.user) not in (ADMIN, LAB_MANAGER):
-            return Response({'detail': 'فقط مدیر آزمایشگاه می‌تواند اعضای پروژه را مدیریت کند.'}, status=403)
-        project.members.filter(pk=member_pk).delete()
+            raise PermissionDenied('فقط مدیر آزمایشگاه می‌تواند اعضای پروژه را مدیریت کند.')
+        deleted, _ = project.members.filter(pk=member_pk).delete()
+        if not deleted:
+            raise NotFound('عضو موردنظر در این پروژه یافت نشد.')
         return Response(status=204)
 
     def get_permissions(self):

@@ -1,10 +1,12 @@
 ﻿from rest_framework import viewsets, permissions, parsers
 from rest_framework.decorators import action
+from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from django.db import models, transaction
 from django.utils import timezone
 
 from api.models import Mold
+from api.models.mold import MOLD_PRIORITY_CHOICES, MOLD_STATUS_CHOICES
 from api.serializers import MoldSerializer
 from api.access import scope_by_project
 from api.roles import ADMIN, LAB_MANAGER, TECHNICIAN, OPERATOR
@@ -61,13 +63,9 @@ class MoldViewSet(ScopedModelViewSet):
         """به‌روزرسانی گروهی وضعیت/اولویت/تکنسین قالب‌ها."""
         ids = request.data.get('ids') or []
         if not ids:
-            return Response({'detail': 'قالبی انتخاب نشده است.'}, status=400)
+            raise ValidationError({'ids': 'قالبی انتخاب نشده است.'})
 
-        allowed = scope_by_project(
-            request.user,
-            Mold.objects.all(),
-            'pour_series__structural_member__project',
-        ).filter(id__in=ids)
+        allowed = _accessible_molds(request.user, ids)
 
         updates = {}
         for field in ('status', 'priority', 'technician', 'deadline'):
@@ -75,7 +73,10 @@ class MoldViewSet(ScopedModelViewSet):
                 updates[field] = request.data[field]
 
         if not updates:
-            return Response({'detail': 'مقداری برای به‌روزرسانی ارسال نشده است.'}, status=400)
+            raise ValidationError({'detail': 'مقداری برای به‌روزرسانی ارسال نشده است.'})
+
+        _validate_choice(updates, 'status', MOLD_STATUS_CHOICES)
+        _validate_choice(updates, 'priority', MOLD_PRIORITY_CHOICES)
 
         with transaction.atomic():
             if 'status' in updates and updates['status'] in ('completed', 'rejected'):
@@ -90,13 +91,9 @@ class MoldViewSet(ScopedModelViewSet):
         ids = request.data.get('ids') or []
         technician = request.data.get('technician')
         if not ids or not technician:
-            return Response({'detail': 'شناسه قالب‌ها و تکنسین الزامی است.'}, status=400)
+            raise ValidationError({'detail': 'شناسه قالب‌ها و تکنسین الزامی است.'})
 
-        allowed = scope_by_project(
-            request.user,
-            Mold.objects.all(),
-            'pour_series__structural_member__project',
-        ).filter(id__in=ids)
+        allowed = _accessible_molds(request.user, ids)
 
         with transaction.atomic():
             count = allowed.update(technician_id=technician)
@@ -130,3 +127,21 @@ class MoldViewSet(ScopedModelViewSet):
                 'items': MoldSerializer(items, many=True, context={'request': request}).data,
             }
         return Response(result)
+
+def _accessible_molds(user, ids):
+    """قالب‌های قابل دسترسی کاربر؛ در نبود دسترسی به هیچ‌کدام خطا می‌دهد."""
+    allowed = scope_by_project(
+        user, Mold.objects.all(), 'pour_series__structural_member__project',
+    ).filter(id__in=ids)
+    if not allowed.exists():
+        raise ValidationError({'ids': 'قالبی با این شناسه‌ها در دسترس شما نیست.'})
+    return allowed
+
+
+def _validate_choice(updates: dict, field: str, choices) -> None:
+    value = updates.get(field)
+    if value is None:
+        return
+    valid = [key for key, _ in choices]
+    if value not in valid:
+        raise ValidationError({field: f'مقدار نامعتبر است؛ مقادیر مجاز: {", ".join(valid)}'})

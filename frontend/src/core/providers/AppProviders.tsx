@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { CacheProvider } from '@emotion/react';
 import createCache from '@emotion/cache';
 import { prefixer } from 'stylis';
@@ -6,7 +6,8 @@ import rtlPlugin from 'stylis-plugin-rtl';
 import { ThemeProvider } from '@mui/material/styles';
 import { LocalizationProvider } from '@mui/x-date-pickers';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
-import { SnackbarProvider } from 'notistack';
+import { SnackbarProvider, enqueueSnackbar } from 'notistack';
+import { getErrorMessage, isUnauthorized } from '../api/client';
 import { useMemo, type ReactNode } from 'react';
 import { buildTheme } from '../theme/theme';
 import { GlobalStyles } from '../theme/GlobalStyles';
@@ -14,6 +15,13 @@ import { AppProvider, useApp } from '../contexts/AppContext';
 import { AuthProvider } from '../auth/AuthContext';
 import 'dayjs/locale/fa';
 import dayjs from 'dayjs';
+
+function reportError(error: unknown, context: string) {
+  console.error(`[${context}]`, error);
+  // ۴۰۱ توسط اینترسپتور به صفحه ورود هدایت می‌شود و نیازی به پیام ندارد
+  if (isUnauthorized(error)) return;
+  enqueueSnackbar(getErrorMessage(error), { variant: 'error' });
+}
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -23,6 +31,20 @@ const queryClient = new QueryClient({
       staleTime: 15_000,
     },
   },
+  // شکست کوئری‌ها در نسخه ۵ کال‌بک محلی ندارد؛ اینجا سراسری اعلام می‌شود
+  queryCache: new QueryCache({
+    onError: (error, query) => reportError(error, `query ${String(query.queryKey[0])}`),
+  }),
+  // فقط برای میوتیشن‌هایی که onError اختصاصی ندارند تا پیام تکراری نشود
+  mutationCache: new MutationCache({
+    onError: (error, _variables, _context, mutation) => {
+      if (mutation.options.onError) {
+        console.error('[mutation]', error);
+        return;
+      }
+      reportError(error, 'mutation');
+    },
+  }),
 });
 
 function EmotionCache({ children }: { children: ReactNode }) {
