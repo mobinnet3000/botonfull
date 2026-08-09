@@ -1,5 +1,3 @@
-import { useForm, FormProvider } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Stack } from '@mui/material';
 import type { GridColDef } from '@mui/x-data-grid';
@@ -10,11 +8,10 @@ import { useApp } from '../../core/contexts/AppContext';
 import { useAuth } from '../../core/auth/AuthContext';
 import { canWrite } from '../../core/auth/roles';
 import { TextInput, SelectInput } from '../../shared/components/form/FormField';
-import { FormActions } from '../../shared/components/form/FormActions';
-import { formatDate } from '../../core/utils/format';
-import { useSnackbar } from 'notistack';
-import { getErrorMessage } from '../../core/api/client';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { EntityForm } from '../../shared/components/form/EntityForm';
+import { dateColumn } from '../../shared/components/gridColumns';
+import { useEntityForm } from '../../core/hooks/useEntityForm';
+import { useSaveMutation } from '../../core/hooks/useSaveMutation';
 
 const schema = z.object({
   name: z.string().min(1, 'نام الزامی است'),
@@ -27,6 +24,14 @@ const schema = z.object({
   notes: z.string().optional(),
 });
 type FormValues = z.infer<typeof schema>;
+
+const CLIENT_TYPES = [
+  { value: 'company', label: 'شرکت' },
+  { value: 'government', label: 'سازمان دولتی' },
+  { value: 'private', label: 'خصوصی' },
+];
+
+const QUERY_KEY = ['clients'];
 
 export default function ClientsPage() {
   const { t } = useApp();
@@ -42,12 +47,12 @@ export default function ClientsPage() {
     { field: 'contact_person', headerName: 'شخص رابط', width: 150 },
     { field: 'phone_number', headerName: 'تلفن', width: 140 },
     { field: 'email', headerName: 'ایمیل', width: 200 },
-    { field: 'created_at', headerName: 'تاریخ', width: 150, renderCell: (p) => formatDate(p.value as string) },
+    dateColumn<Client>('created_at', 'تاریخ'),
   ];
 
   return (
     <CrudFeature<Client>
-      queryKey={['clients']}
+      queryKey={QUERY_KEY}
       title={t('nav.clients')}
       fetcher={clientApi.list}
       removeFn={writable ? clientApi.remove : undefined}
@@ -61,48 +66,25 @@ export default function ClientsPage() {
 }
 
 function ClientForm({ record, onClose }: { record: Client | null; onClose: () => void }) {
-  const { t } = useApp();
-  const { enqueueSnackbar } = useSnackbar();
-  const qc = useQueryClient();
-  const methods = useForm<FormValues>({
-    resolver: zodResolver(schema),
-    defaultValues: (record ?? {}) as FormValues,
-  });
-  const mutation = useMutation({
-    mutationFn: (d: FormValues) =>
-      record ? clientApi.update(record.id, d as Partial<Client>) : clientApi.create(d as Partial<Client>),
-    onSuccess: () => {
-      enqueueSnackbar(t('messages.updated'), { variant: 'success' });
-      qc.invalidateQueries({ queryKey: ['clients'] });
-      onClose();
-    },
-    onError: (err) => enqueueSnackbar(getErrorMessage(err), { variant: 'error' }),
+  const methods = useEntityForm<FormValues>(schema, record);
+  const mutation = useSaveMutation<Client, FormValues>({
+    record,
+    api: clientApi,
+    invalidateKeys: [QUERY_KEY],
+    onDone: onClose,
   });
   return (
-    <FormProvider {...methods}>
-      <form onSubmit={methods.handleSubmit((d) => mutation.mutate(d))}>
-        <Stack gap={2}>
-          <TextInput<FormValues> name="name" label="نام" required />
-          <SelectInput<FormValues>
-            name="client_type"
-            label="نوع"
-            options={[
-              { value: 'company', label: 'شرکت' },
-              { value: 'government', label: 'سازمان دولتی' },
-              { value: 'private', label: 'خصوصی' },
-            ]}
-          />
-          <TextInput<FormValues> name="contact_person" label="شخص رابط" />
-          <Stack direction="row" gap={2}>
-            <TextInput<FormValues> name="phone_number" label="تلفن" />
-            <TextInput<FormValues> name="email" label="ایمیل" />
-          </Stack>
-          <TextInput<FormValues> name="tax_id" label="شناسه مالیاتی" />
-          <TextInput<FormValues> name="address" label="آدرس" multiline rows={2} />
-          <TextInput<FormValues> name="notes" label="یادداشت" multiline rows={2} />
-          <FormActions onCancel={onClose} loading={mutation.isPending} />
-        </Stack>
-      </form>
-    </FormProvider>
+    <EntityForm methods={methods} onSubmit={mutation.mutate} onCancel={onClose} loading={mutation.isPending}>
+      <TextInput<FormValues> name="name" label="نام" required />
+      <SelectInput<FormValues> name="client_type" label="نوع" options={CLIENT_TYPES} />
+      <TextInput<FormValues> name="contact_person" label="شخص رابط" />
+      <Stack direction="row" gap={2}>
+        <TextInput<FormValues> name="phone_number" label="تلفن" />
+        <TextInput<FormValues> name="email" label="ایمیل" />
+      </Stack>
+      <TextInput<FormValues> name="tax_id" label="شناسه مالیاتی" />
+      <TextInput<FormValues> name="address" label="آدرس" multiline rows={2} />
+      <TextInput<FormValues> name="notes" label="یادداشت" multiline rows={2} />
+    </EntityForm>
   );
 }

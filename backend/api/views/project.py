@@ -39,6 +39,8 @@ class MembershipRequestActionView(APIView):
 
 class ProjectViewSet(ScopedModelViewSet):
     write_roles = (ADMIN, LAB_MANAGER, SUPERVISOR)
+    read_serializer_class = ProjectReadSerializer
+    write_serializer_class = ProjectWriteSerializer
     filterset_class = ProjectFilter
     search_fields = ['project_name', 'file_number', 'client_name', 'address', 'code']
     ordering_fields = ['created_at', 'project_name', 'status', 'priority', 'contract_price']
@@ -69,11 +71,6 @@ class ProjectViewSet(ScopedModelViewSet):
             )
 
         return qs
-
-    def get_serializer_class(self):
-        if self.action in ['list', 'retrieve']:
-            return ProjectReadSerializer
-        return ProjectWriteSerializer
 
     def get_serializer_context(self):
         context = super().get_serializer_context()
@@ -227,7 +224,3 @@ class ProjectViewSet(ScopedModelViewSet):
         except ValueError as e:
             return Response({'detail': str(e)}, status=400)
         return Response(ProjectMembershipRequestSerializer(req).data, status=201)
-
-    def get_permissions(self):
-        from api.permissions import RoleWritePermission
-        return [permissions.IsAuthenticated(), RoleWritePermission(self.write_roles)]

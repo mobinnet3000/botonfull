@@ -73,6 +73,14 @@ def scope_lab_catalog(user, qs):
     return qs.none()
 
 
+def scope_own_records(user, qs, owner_lookup='user', include_readonly=False):
+    """محدودسازی منابع شخصی (اعلان، تیکت، فایل آپلودی)؛ مدیر همه را می‌بیند."""
+    role = get_role(user)
+    if role == ADMIN or (include_readonly and role == READONLY):
+        return qs
+    return qs.filter(**{owner_lookup: user})
+
+
 def project_of(obj):
     """پروژه متناظر هر شیء وابسته به پروژه."""
     if obj is None:

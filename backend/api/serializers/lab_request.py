@@ -1,11 +1,13 @@
 from rest_framework import serializers
 
 from api.models import LabRequest
-from api.access import can_write_lab_resource
+from api.serializers.base import ActorOnCreateMixin, validate_project_write_access
 from api.serializers.catalog import TestTypeSerializer
 
 
-class LabRequestSerializer(serializers.ModelSerializer):
+class LabRequestSerializer(ActorOnCreateMixin, serializers.ModelSerializer):
+    actor_field = 'requested_by'
+
     status_display = serializers.CharField(source='get_status_display', read_only=True)
     priority_display = serializers.CharField(source='get_priority_display', read_only=True)
     project_name = serializers.CharField(source='project.project_name', read_only=True)
@@ -27,13 +29,4 @@ class LabRequestSerializer(serializers.ModelSerializer):
         ]
 
     def validate_project(self, value):
-        user = self.context['request'].user
-        if not can_write_lab_resource(user, value):
-            raise serializers.ValidationError('شما به این پروژه دسترسی نوشتن ندارید.')
-        return value
-
-    def create(self, validated_data):
-        request = self.context.get('request')
-        if request and request.user.is_authenticated:
-            validated_data['requested_by'] = request.user
-        return super().create(validated_data)
+        return validate_project_write_access(self, value)

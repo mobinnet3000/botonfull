@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
 from api.models import Equipment, MaintenanceRecord
+from api.serializers.base import ActorOnCreateMixin
 
 
 class EquipmentSerializer(serializers.ModelSerializer):
@@ -17,7 +18,10 @@ class EquipmentSerializer(serializers.ModelSerializer):
         read_only_fields = ['id', 'created_at']
 
 
-class MaintenanceRecordSerializer(serializers.ModelSerializer):
+class MaintenanceRecordSerializer(ActorOnCreateMixin, serializers.ModelSerializer):
+    actor_field = 'technician'
+    actor_field_overwrite = False
+
     technician_username = serializers.CharField(source='technician.username', read_only=True)
 
     class Meta:
@@ -27,9 +31,3 @@ class MaintenanceRecordSerializer(serializers.ModelSerializer):
             'technician', 'technician_username', 'next_due_date', 'notes',
         ]
         read_only_fields = ['id', 'technician_username']
-
-    def create(self, validated_data):
-        request = self.context.get('request')
-        if request and request.user.is_authenticated:
-            validated_data.setdefault('technician', request.user)
-        return super().create(validated_data)

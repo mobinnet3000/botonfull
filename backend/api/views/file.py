@@ -1,9 +1,10 @@
-﻿from rest_framework import viewsets, parsers
+﻿from rest_framework import permissions, viewsets, parsers
 from rest_framework.exceptions import ValidationError
 
 from api.models import AppFile, ActivityLog, Project, Sample, Report, TestExecution, LabRequest, Equipment
-from api.access import can_access_project, scope_by_project
-from api.roles import ADMIN, LAB_MANAGER, TECHNICIAN, OPERATOR, RECEPTION, ENGINEER, READONLY, get_role
+from api.access import can_access_project, scope_own_records
+from api.permissions import IsAdmin
+from api.roles import ADMIN, LAB_MANAGER, TECHNICIAN, OPERATOR, RECEPTION, ENGINEER, get_role
 from api.views.base import ScopedModelViewSet
 from api.serializers import AppFileSerializer, ActivityLogSerializer
 
@@ -24,10 +25,9 @@ class AppFileViewSet(ScopedModelViewSet):
     filterset_fields = ['content_type', 'object_id']
 
     def get_queryset(self):
-        qs = AppFile.objects.all()
-        if get_role(self.request.user) in (ADMIN, READONLY):
-            return qs
-        return qs.filter(uploaded_by=self.request.user)
+        return scope_own_records(
+            self.request.user, AppFile.objects.all(), 'uploaded_by', include_readonly=True,
+        )
 
     def perform_create(self, serializer):
         user = self.request.user
@@ -50,13 +50,9 @@ class AppFileViewSet(ScopedModelViewSet):
 
 class ActivityLogViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = ActivityLogSerializer
+    permission_classes = [permissions.IsAuthenticated, IsAdmin]
     filterset_fields = ['action', 'content_type', 'user']
     search_fields = ['object_repr']
-
-    def get_permissions(self):
-        from rest_framework.permissions import IsAuthenticated
-        from api.permissions import IsAdmin
-        return [IsAuthenticated(), IsAdmin()]
 
     def get_queryset(self):
         return ActivityLog.objects.select_related('user')

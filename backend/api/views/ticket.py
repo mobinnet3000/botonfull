@@ -1,10 +1,9 @@
 from rest_framework import viewsets
 
+from api.access import scope_own_records
 from api.models import Ticket, TicketMessage
 from api.serializers import TicketSerializer, TicketMessageSerializer
 from api.permissions import OwnResourcePermission
-from api.roles import ADMIN, get_role
-from api.views.base import ScopedModelViewSet
 from api.filters import TicketFilter
 
 
@@ -16,10 +15,10 @@ class TicketViewSet(viewsets.ModelViewSet):
     search_fields = ['title']
 
     def get_queryset(self):
-        qs = Ticket.objects.select_related('user').prefetch_related('messages')
-        if get_role(self.request.user) == ADMIN:
-            return qs
-        return qs.filter(user=self.request.user)
+        return scope_own_records(
+            self.request.user,
+            Ticket.objects.select_related('user').prefetch_related('messages'),
+        )
 
     def perform_create(self, serializer):
         serializer.save(user=self.request.user)
@@ -30,10 +29,11 @@ class TicketMessageViewSet(viewsets.ModelViewSet):
     permission_classes = [OwnResourcePermission]
 
     def get_queryset(self):
-        qs = TicketMessage.objects.select_related('ticket', 'user')
-        if get_role(self.request.user) == ADMIN:
-            return qs
-        return qs.filter(ticket__user=self.request.user)
+        return scope_own_records(
+            self.request.user,
+            TicketMessage.objects.select_related('ticket', 'user'),
+            'ticket__user',
+        )
 
     def perform_create(self, serializer):
         serializer.save(user=self.request.user)

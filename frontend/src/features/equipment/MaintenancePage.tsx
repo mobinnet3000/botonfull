@@ -1,7 +1,4 @@
-import { useForm, FormProvider } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Stack } from '@mui/material';
 import type { GridColDef } from '@mui/x-data-grid';
 import { CrudFeature } from '../../shared/components/CrudFeature';
 import { maintenanceApi } from '../../core/services/domain';
@@ -9,12 +6,11 @@ import type { MaintenanceRecord } from '../../core/types';
 import { useApp } from '../../core/contexts/AppContext';
 import { useAuth } from '../../core/auth/AuthContext';
 import { canWrite } from '../../core/auth/roles';
-import { formatDate } from '../../core/utils/format';
 import { TextInput, SelectInput, NumberInput, DateField } from '../../shared/components/form/FormField';
-import { FormActions } from '../../shared/components/form/FormActions';
-import { useSnackbar } from 'notistack';
-import { getErrorMessage } from '../../core/api/client';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { EntityForm } from '../../shared/components/form/EntityForm';
+import { dateColumn } from '../../shared/components/gridColumns';
+import { useEntityForm } from '../../core/hooks/useEntityForm';
+import { useSaveMutation } from '../../core/hooks/useSaveMutation';
 
 const schema = z.object({
   equipment: z.any(),
@@ -25,6 +21,14 @@ const schema = z.object({
 });
 type FormValues = z.infer<typeof schema>;
 
+const MAINTENANCE_TYPES = [
+  { value: 'calibration', label: 'کالیبراسیون' },
+  { value: 'maintenance', label: 'نگهداری' },
+  { value: 'repair', label: 'تعمیر' },
+];
+
+const QUERY_KEY = ['maintenance-records'];
+
 export default function MaintenancePage() {
   const { t } = useApp();
   const { role } = useAuth();
@@ -34,14 +38,14 @@ export default function MaintenancePage() {
     { field: 'equipment', headerName: 'دستگاه', width: 100, renderCell: (p) => `#${p.value}` },
     { field: 'maintenance_type', headerName: 'نوع', width: 130 },
     { field: 'technician_username', headerName: 'تکنسین', width: 130 },
-    { field: 'date', headerName: 'تاریخ', width: 140, renderCell: (p) => formatDate(p.value as string) },
-    { field: 'next_due_date', headerName: 'نوبت بعدی', width: 140, renderCell: (p) => formatDate(p.value as string) },
+    dateColumn<MaintenanceRecord>('date', 'تاریخ', { width: 140 }),
+    dateColumn<MaintenanceRecord>('next_due_date', 'نوبت بعدی', { width: 140 }),
     { field: 'notes', headerName: 'یادداشت', width: 260 },
   ];
 
   return (
     <CrudFeature<MaintenanceRecord>
-      queryKey={['maintenance-records']}
+      queryKey={QUERY_KEY}
       title={t('nav.maintenance')}
       fetcher={maintenanceApi.list}
       removeFn={writable ? maintenanceApi.remove : undefined}
@@ -55,45 +59,20 @@ export default function MaintenancePage() {
 }
 
 function MaintenanceForm({ record, onClose }: { record: MaintenanceRecord | null; onClose: () => void }) {
-  const { t } = useApp();
-  const { enqueueSnackbar } = useSnackbar();
-  const qc = useQueryClient();
-  const methods = useForm<FormValues>({
-    resolver: zodResolver(schema),
-    defaultValues: (record ?? {}) as FormValues,
-  });
-  const mutation = useMutation({
-    mutationFn: (d: FormValues) =>
-      record
-        ? maintenanceApi.update(record.id, d as Partial<MaintenanceRecord>)
-        : maintenanceApi.create(d as Partial<MaintenanceRecord>),
-    onSuccess: () => {
-      enqueueSnackbar(t('messages.updated'), { variant: 'success' });
-      qc.invalidateQueries({ queryKey: ['maintenance-records'] });
-      onClose();
-    },
-    onError: (err) => enqueueSnackbar(getErrorMessage(err), { variant: 'error' }),
+  const methods = useEntityForm<FormValues>(schema, record);
+  const mutation = useSaveMutation<MaintenanceRecord, FormValues>({
+    record,
+    api: maintenanceApi,
+    invalidateKeys: [QUERY_KEY],
+    onDone: onClose,
   });
   return (
-    <FormProvider {...methods}>
-      <form onSubmit={methods.handleSubmit((d) => mutation.mutate(d))}>
-        <Stack gap={2}>
-          <NumberInput<FormValues> name="equipment" label="شناسه دستگاه" />
-          <SelectInput<FormValues>
-            name="maintenance_type"
-            label="نوع"
-            options={[
-              { value: 'calibration', label: 'کالیبراسیون' },
-              { value: 'maintenance', label: 'نگهداری' },
-              { value: 'repair', label: 'تعمیر' },
-            ]}
-          />
-          <DateField<FormValues> name="date" label="تاریخ" />
-          <DateField<FormValues> name="next_due_date" label="نوبت بعدی" />
-          <TextInput<FormValues> name="notes" label="یادداشت" multiline rows={2} />
-          <FormActions onCancel={onClose} loading={mutation.isPending} />
-        </Stack>
-      </form>
-    </FormProvider>
+    <EntityForm methods={methods} onSubmit={mutation.mutate} onCancel={onClose} loading={mutation.isPending}>
+      <NumberInput<FormValues> name="equipment" label="شناسه دستگاه" />
+      <SelectInput<FormValues> name="maintenance_type" label="نوع" options={MAINTENANCE_TYPES} />
+      <DateField<FormValues> name="date" label="تاریخ" />
+      <DateField<FormValues> name="next_due_date" label="نوبت بعدی" />
+      <TextInput<FormValues> name="notes" label="یادداشت" multiline rows={2} />
+    </EntityForm>
   );
 }

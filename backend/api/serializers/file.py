@@ -2,9 +2,12 @@ from rest_framework import serializers
 
 from api.models import AppFile, ActivityLog
 from api.audit import log_activity
+from api.serializers.base import ActorOnCreateMixin
 
 
-class AppFileSerializer(serializers.ModelSerializer):
+class AppFileSerializer(ActorOnCreateMixin, serializers.ModelSerializer):
+    actor_field = 'uploaded_by'
+
     url = serializers.SerializerMethodField()
     file_type = serializers.SerializerMethodField()
 
@@ -25,9 +28,6 @@ class AppFileSerializer(serializers.ModelSerializer):
         return obj.file.name.split('.')[-1].lower()
 
     def create(self, validated_data):
-        request = self.context.get('request')
-        if request and request.user.is_authenticated:
-            validated_data['uploaded_by'] = request.user
         instance = super().create(validated_data)
         log_activity('file_upload', instance)
         return instance

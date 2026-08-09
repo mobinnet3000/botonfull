@@ -10,6 +10,9 @@ from api.filters import SampleFilter
 
 class SampleViewSet(ScopedModelViewSet):
     write_roles = (ADMIN, LAB_MANAGER, TECHNICIAN, OPERATOR, RECEPTION)
+    list_serializer_class = SampleListSerializer
+    read_serializer_class = SampleReadSerializer
+    write_serializer_class = SampleWriteSerializer
     filterset_class = SampleFilter
     search_fields = ['code', 'barcode', 'category', 'concrete_factory', 'cement_grade']
     ordering_fields = ['date', 'status', 'age_in_days']
@@ -27,13 +30,6 @@ class SampleViewSet(ScopedModelViewSet):
             'pour_series__molds',
             'pour_series__structural_member',
         )
-
-    def get_serializer_class(self):
-        if self.action == 'list':
-            return SampleListSerializer
-        if self.action in ['retrieve']:
-            return SampleReadSerializer
-        return SampleWriteSerializer
 
     def update(self, request, *args, **kwargs):
         from rest_framework.response import Response

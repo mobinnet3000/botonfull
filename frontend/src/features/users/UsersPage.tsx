@@ -1,18 +1,16 @@
-import { useForm, FormProvider } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Stack } from '@mui/material';
 import type { GridColDef } from '@mui/x-data-grid';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { CrudFeature } from '../../shared/components/CrudFeature';
 import { userApi } from '../../core/services/platform';
 import type { AdminUser } from '../../core/types';
 import { useApp } from '../../core/contexts/AppContext';
 import { TextInput, SelectInput } from '../../shared/components/form/FormField';
-import { FormActions } from '../../shared/components/form/FormActions';
-import { formatDate } from '../../core/utils/format';
-import { useSnackbar } from 'notistack';
-import { getErrorMessage } from '../../core/api/client';
+import { EntityForm } from '../../shared/components/form/EntityForm';
+import { boolColumn, dateColumn } from '../../shared/components/gridColumns';
+import { useEntityForm } from '../../core/hooks/useEntityForm';
+import { useFeedbackMutation } from '../../core/hooks/useFeedbackMutation';
 import { ROLE_LABELS } from '../../core/auth/roles';
 
 const schema = z.object({
@@ -29,6 +27,8 @@ type FormValues = z.infer<typeof schema>;
 
 const ROLE_OPTIONS = Object.entries(ROLE_LABELS).map(([value, label]) => ({ value, label }));
 
+const QUERY_KEY = ['users'];
+
 export default function UsersPage() {
   const { t } = useApp();
   const qc = useQueryClient();
@@ -40,13 +40,13 @@ export default function UsersPage() {
     { field: 'email', headerName: 'ایمیل', width: 220 },
     { field: 'role_display', headerName: 'نقش', width: 170 },
     { field: 'phone_number', headerName: 'تلفن', width: 130 },
-    { field: 'is_active', headerName: 'فعال', width: 90, renderCell: (p) => (p.value ? 'بله' : 'خیر') },
-    { field: 'date_joined', headerName: 'عضویت', width: 160, renderCell: (p) => formatDate(p.value as string) },
+    boolColumn<AdminUser>('is_active', 'فعال'),
+    dateColumn<AdminUser>('date_joined', 'عضویت', { width: 160 }),
   ];
 
   return (
     <CrudFeature<AdminUser>
-      queryKey={['users']}
+      queryKey={QUERY_KEY}
       title={t('nav.users')}
       fetcher={userApi.list}
       removeFn={(id) => userApi.remove(id)}
@@ -55,11 +55,7 @@ export default function UsersPage() {
       updateEnabled
       deleteEnabled
       renderForm={({ record, onClose }) => (
-        <UserForm
-          record={record}
-          onClose={onClose}
-          onSuccess={() => qc.invalidateQueries({ queryKey: ['users'] })}
-        />
+        <UserForm record={record} onClose={onClose} onSuccess={() => qc.invalidateQueries({ queryKey: QUERY_KEY })} />
       )}
     />
   );
@@ -75,13 +71,9 @@ function UserForm({
   onSuccess: () => void;
 }) {
   const { t } = useApp();
-  const { enqueueSnackbar } = useSnackbar();
-  const methods = useForm<FormValues>({
-    resolver: zodResolver(schema),
-    defaultValues: (record ?? {}) as FormValues,
-  });
-  const mutation = useMutation({
-    mutationFn: (d: FormValues) => {
+  const methods = useEntityForm<FormValues>(schema, record);
+  const mutation = useFeedbackMutation<AdminUser, FormValues>({
+    mutationFn: (d) => {
       if (record) {
         const payload = { ...d } as Record<string, unknown>;
         delete payload.password;
@@ -89,31 +81,25 @@ function UserForm({
       }
       return userApi.create({ ...d } as Partial<AdminUser> & { password?: string });
     },
-    onSuccess: () => {
-      enqueueSnackbar(t('messages.updated'), { variant: 'success' });
+    successMessage: t('messages.updated'),
+    onDone: () => {
       onSuccess();
       onClose();
     },
-    onError: (err) => enqueueSnackbar(getErrorMessage(err), { variant: 'error' }),
   });
   return (
-    <FormProvider {...methods}>
-      <form onSubmit={methods.handleSubmit((d) => mutation.mutate(d))}>
-        <Stack gap={2}>
-          <TextInput<FormValues> name="username" label="نام کاربری" required />
-          <Stack direction="row" gap={2}>
-            <TextInput<FormValues> name="first_name" label="نام" />
-            <TextInput<FormValues> name="last_name" label="نام خانوادگی" />
-          </Stack>
-          <TextInput<FormValues> name="email" label="ایمیل" />
-          <Stack direction="row" gap={2}>
-            <TextInput<FormValues> name="phone_number" label="شماره تماس" />
-            <SelectInput<FormValues> name="role" label="نقش" options={ROLE_OPTIONS} />
-          </Stack>
-          {!record && <TextInput<FormValues> name="password" label="رمز عبور" />}
-          <FormActions onCancel={onClose} loading={mutation.isPending} />
-        </Stack>
-      </form>
-    </FormProvider>
+    <EntityForm methods={methods} onSubmit={mutation.mutate} onCancel={onClose} loading={mutation.isPending}>
+      <TextInput<FormValues> name="username" label="نام کاربری" required />
+      <Stack direction="row" gap={2}>
+        <TextInput<FormValues> name="first_name" label="نام" />
+        <TextInput<FormValues> name="last_name" label="نام خانوادگی" />
+      </Stack>
+      <TextInput<FormValues> name="email" label="ایمیل" />
+      <Stack direction="row" gap={2}>
+        <TextInput<FormValues> name="phone_number" label="شماره تماس" />
+        <SelectInput<FormValues> name="role" label="نقش" options={ROLE_OPTIONS} />
+      </Stack>
+      {!record && <TextInput<FormValues> name="password" label="رمز عبور" />}
+    </EntityForm>
   );
 }

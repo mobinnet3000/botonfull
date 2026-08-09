@@ -12,6 +12,8 @@ from api.views.base import ScopedModelViewSet
 
 class SamplingSeriesViewSet(ScopedModelViewSet):
     write_roles = (ADMIN, LAB_MANAGER, TECHNICIAN, OPERATOR)
+    read_serializer_class = SamplingSeriesReadSerializer
+    write_serializer_class = SamplingSeriesWriteSerializer
     parser_classes = [parsers.MultiPartParser, parsers.FormParser, parsers.JSONParser]
     search_fields = ['name', 'sample__code']
 
@@ -24,11 +26,6 @@ class SamplingSeriesViewSet(ScopedModelViewSet):
             )
             .prefetch_related('photos')
         )
-
-    def get_serializer_class(self):
-        if self.action in ['list', 'retrieve']:
-            return SamplingSeriesReadSerializer
-        return SamplingSeriesWriteSerializer
 
 
 class SamplingSeriesPhotoViewSet(ScopedModelViewSet):
