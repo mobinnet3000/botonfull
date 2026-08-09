@@ -3,11 +3,11 @@ from decouple import config, Csv
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
-SECRET_KEY = config('DJANGO_SECRET_KEY', default='django-insecure-pxj+*a@)4uf*%eglgpnb^ogt0t9ha74c6*_v)&u316-y1csxxy')
+SECRET_KEY = config('DJANGO_SECRET_KEY', default='')
 
 DEBUG = config('DJANGO_DEBUG', default=False, cast=bool)
 
-ALLOWED_HOSTS = config('DJANGO_ALLOWED_HOSTS', default='*', cast=Csv())
+ALLOWED_HOSTS = config('DJANGO_ALLOWED_HOSTS', default='localhost,127.0.0.1', cast=Csv())
 
 INSTALLED_APPS = [
     'django.contrib.admin',
@@ -100,7 +100,6 @@ REST_FRAMEWORK = {
     ],
     'DEFAULT_RENDERER_CLASSES': [
         'rest_framework.renderers.JSONRenderer',
-        'rest_framework.renderers.BrowsableAPIRenderer',
     ],
     'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
     'DEFAULT_THROTTLE_CLASSES': [
@@ -110,6 +109,7 @@ REST_FRAMEWORK = {
     'DEFAULT_THROTTLE_RATES': {
         'anon': '200/hour',
         'user': '1000/hour',
+        'login': '10/min',
     },
     'EXCEPTION_HANDLER': 'api.exceptions.custom_exception_handler',
 }
@@ -119,6 +119,7 @@ SPECTACULAR_SETTINGS = {
     'DESCRIPTION': 'API کامل سیستم مدیریت آزمایشگاهی، کنترل کیفیت و گزارش‌گیری',
     'VERSION': '1.0.0',
     'SERVE_INCLUDE_SCHEMA': False,
+    'SERVE_PERMISSIONS': ['rest_framework.permissions.IsAuthenticated'],
     'COMPONENT_SPLIT_REQUEST': True,
     'LANGUAGE_CODE': 'fa',
 }

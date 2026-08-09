@@ -1,8 +1,10 @@
 from rest_framework import serializers
 from django.contrib.auth.models import User
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
 
 from api.models import LabProfile, Factory, Profile
-from api.roles import CLIENT, ROLE_CHOICES, get_role, role_label
+from api.roles import ADMIN, CLIENT, ROLE_CHOICES, get_role, role_label
 from api.services.auth_service import ProfileService
 
 
@@ -30,6 +32,29 @@ class AdminUserSerializer(serializers.ModelSerializer):
 
     def get_role_display(self, obj):
         return role_label(get_role(obj))
+
+    def validate_password(self, value):
+        if value:
+            try:
+                validate_password(value)
+            except DjangoValidationError as exc:
+                raise serializers.ValidationError(list(exc.messages))
+        return value
+
+    def validate(self, attrs):
+        """فقط مدیر سیستم می‌تواند نقش مدیریتی یا دسترسی پنل ادمین بدهد."""
+        request = self.context.get('request')
+        actor = getattr(request, 'user', None)
+        if get_role(actor) == ADMIN:
+            return attrs
+        if attrs.get('role') == ADMIN:
+            raise serializers.ValidationError({'role': 'تخصیص نقش مدیر سیستم مجاز نیست.'})
+        if attrs.get('is_staff'):
+            raise serializers.ValidationError({'is_staff': 'تخصیص دسترسی مدیریتی مجاز نیست.'})
+        target = self.instance
+        if target is not None and (target.is_staff or target.is_superuser or get_role(target) == ADMIN):
+            raise serializers.ValidationError({'detail': 'ویرایش کاربران مدیر سیستم مجاز نیست.'})
+        return attrs
 
     def create(self, validated_data):
         role = validated_data.pop('role', CLIENT)

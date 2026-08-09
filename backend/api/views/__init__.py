@@ -1,4 +1,4 @@
-from api.views.auth import UserRegistrationView, FullUserDataView, MeView, ChangePasswordView
+from api.views.auth import LoginView, UserRegistrationView, FullUserDataView, MeView, ChangePasswordView
 from api.views.lab_profile import LabProfileViewSet
 from api.views.factory import FactoryViewSet
 from api.views.client import ClientViewSet
@@ -25,6 +25,7 @@ from api.views.qc import QcSummaryView
 from api.views.calendar import CalendarScheduleView
 
 __all__ = [
+    'LoginView',
     'UserRegistrationView',
     'FullUserDataView',
     'MeView',

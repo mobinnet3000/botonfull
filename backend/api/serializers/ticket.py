@@ -1,6 +1,7 @@
 from rest_framework import serializers
 from django.contrib.auth.models import User
 from api.models import Ticket, TicketMessage
+from api.roles import ADMIN, get_role
 
 
 class TicketMessageSerializer(serializers.ModelSerializer):
@@ -10,6 +11,16 @@ class TicketMessageSerializer(serializers.ModelSerializer):
         model = TicketMessage
         fields = ['id', 'ticket', 'user', 'username', 'message', 'created_at']
         read_only_fields = ('user', 'created_at', 'username')
+
+    def validate_ticket(self, ticket):
+        """پیام فقط روی تیکت متعلق به خود کاربر (یا توسط مدیر سیستم) مجاز است."""
+        request = self.context.get('request')
+        user = getattr(request, 'user', None)
+        if get_role(user) == ADMIN:
+            return ticket
+        if user is None or ticket.user_id != user.id:
+            raise serializers.ValidationError('دسترسی به این تیکت وجود ندارد.')
+        return ticket
 
 
 class TicketSerializer(serializers.ModelSerializer):
