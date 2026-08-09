@@ -26,6 +26,12 @@ PROJECT_MEMBER_ROLE_CHOICES = [
     ('client', 'کارفرما'),
 ]
 
+MEMBERSHIP_REQUEST_STATUS_CHOICES = [
+    ('pending', 'در انتظار'),
+    ('accepted', 'پذیرفته شده'),
+    ('rejected', 'رد شده'),
+]
+
 
 class ProjectQuerySet(models.QuerySet):
     def active(self):
@@ -178,3 +184,38 @@ class ProjectMember(models.Model):
 
     def __str__(self) -> str:
         return f'{self.project} - {self.user.username} ({self.role})'
+
+
+class ProjectMembershipRequest(models.Model):
+    """درخواست افزودن کاربر به پروژه؛ قبل از تأیید کاربر، هویتش پنهان می‌ماند."""
+
+    project = models.ForeignKey(
+        Project, on_delete=models.CASCADE,
+        related_name='membership_requests', verbose_name='پروژه', db_index=True,
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+        related_name='membership_requests', verbose_name='کاربر دعوت‌شده',
+    )
+    requested_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='sent_membership_requests', verbose_name='درخواست‌کننده',
+    )
+    role = models.CharField(
+        max_length=20, choices=PROJECT_MEMBER_ROLE_CHOICES,
+        default='requester', verbose_name='نقش در پروژه',
+    )
+    status = models.CharField(
+        max_length=20, choices=MEMBERSHIP_REQUEST_STATUS_CHOICES,
+        default='pending', verbose_name='وضعیت', db_index=True,
+    )
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name='تاریخ درخواست')
+    responded_at = models.DateTimeField(null=True, blank=True, verbose_name='تاریخ پاسخ')
+
+    class Meta:
+        verbose_name = 'درخواست عضویت پروژه'
+        verbose_name_plural = 'درخواست‌های عضویت پروژه'
+        ordering = ['-created_at']
+
+    def __str__(self) -> str:
+        return f'{self.project} - {self.user.username} ({self.get_status_display()})'

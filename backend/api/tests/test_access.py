@@ -3,7 +3,7 @@ from datetime import timedelta
 from django.utils import timezone
 from rest_framework.test import APITestCase
 
-from api.models import Project, ProjectMember, Sample, Factory, Equipment, TestExecution, TestType, Report
+from api.models import Project, ProjectMember, ProjectMembershipRequest, Sample, Factory, Equipment, TestExecution, TestType, Report
 from api.roles import (
     ADMIN, LAB_MANAGER, TECHNICIAN, FACTORY_MANAGER, SUPERVISOR, CLIENT,
     QUALITY_MANAGER, ENGINEER, OPERATOR, REQUESTER,
@@ -204,6 +204,43 @@ class ProjectMemberTests(AuthBase):
         member = ProjectMember.objects.get(project=self.project, user=self.requester)
         response = self.client.delete(f'/api/projects/{self.project.id}/members/{member.id}/')
         self.assertEqual(response.status_code, 403)
+
+    def test_invite_flow_via_request(self):
+        from api.models import Notification
+        invitee = self.make_user('invitee1', role=REQUESTER)
+        self.client.force_authenticate(self.manager)
+        response = self.client.post(
+            f'/api/projects/{self.project.id}/requests/',
+            {'user': invitee.id, 'role': 'operator'}, format='json')
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertTrue(
+            Notification.objects.filter(user=invitee, ntype='membership_invite').exists(),
+        )
+        req = ProjectMembershipRequest.objects.get(project=self.project, user=invitee)
+        self.assertEqual(req.status, 'pending')
+
+        self.client.force_authenticate(invitee)
+        response = self.client.post(f'/api/membership-requests/{req.id}/accept/')
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertTrue(
+            ProjectMember.objects.filter(project=self.project, user=invitee, role='operator').exists(),
+        )
+        req.refresh_from_db()
+        self.assertEqual(req.status, 'accepted')
+
+    def test_candidates_hide_private_info(self):
+        invitee = self.make_user('invitee2', role=REQUESTER)
+        self.client.force_authenticate(self.manager)
+        response = self.client.get(f'/api/projects/{self.project.id}/candidates/')
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.data)
+        self.assertNotIn('email', response.data[0])
+        self.assertNotIn('phone_number', response.data[0])
+        ProjectMember.objects.create(project=self.project, user=self.requester, role='requester')
+        response = self.client.get(
+            f'/api/projects/{self.project.id}/candidates/?q={self.requester.username}',
+        )
+        self.assertNotIn(str(self.requester.id), [str(x['id']) for x in response.data])
 
 
 class LabFeatureTests(AuthBase):

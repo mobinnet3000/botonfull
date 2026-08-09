@@ -10,6 +10,6 @@ class NotificationSerializer(serializers.ModelSerializer):
         model = Notification
         fields = [
             'id', 'user', 'ntype', 'ntype_display', 'title',
-            'message', 'link', 'is_read', 'created_at',
+            'message', 'link', 'is_read', 'metadata', 'created_at',
         ]
         read_only_fields = ['id', 'user', 'created_at']

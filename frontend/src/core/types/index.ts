@@ -669,6 +669,7 @@ export type NotificationType =
   | 'report_approved'
   | 'report_reviewed'
   | 'project_update'
+  | 'membership_invite'
   | 'general';
 
 export interface AppNotification {
@@ -680,6 +681,7 @@ export interface AppNotification {
   message: string;
   link: string;
   is_read: boolean;
+  metadata?: Record<string, unknown>;
   created_at: string;
 }
 
@@ -762,4 +764,92 @@ export interface QcAnalysis {
   statistics: QcStatistics;
   criteria: { id: number; name: string } | null;
   compliance: { passed: boolean; checks: { rule: string; passed: boolean; limit?: number; value?: number }[] };
+}
+
+export interface MembershipRequest {
+  id: number;
+  project: number;
+  project_name: string;
+  user: number;
+  username: string;
+  full_name: string;
+  role: string;
+  role_display: string;
+  status: 'pending' | 'accepted' | 'rejected';
+  status_display: string;
+  created_at: string;
+  responded_at: string | null;
+}
+
+export interface CandidateUser {
+  id: number;
+  username: string;
+  full_name: string;
+}
+
+export interface AnalyticsData {
+  kpis: {
+    projects: number;
+    samples: number;
+    molds_total: number;
+    molds_completed: number;
+    molds_overdue: number;
+    tests_total: number;
+    tests_approved: number;
+    tests_rejected: number;
+    urgent: number;
+    requests: number;
+  };
+  projects_top: { id: number; code: string; name: string; molds: number; samples: number }[];
+  samples_by_status: { name: string; value: number }[];
+  tests_by_month: { name: string; value: number }[];
+  tests_by_type: { name: string; value: number }[];
+  molds_by_status: { name: string; value: number }[];
+  workload: Record<string, number>;
+  urgent: number;
+  requests_total: number;
+  requests_by_status: { name: string; value: number }[];
+  equipment_by_status: { name: string; value: number }[];
+  recent_tests: {
+    id: number;
+    sample_code: string;
+    test_type: string;
+    project: string;
+    result: number | null;
+    result_status: string;
+    status: string;
+    start_time: string | null;
+  }[];
+}
+
+export interface QcSummaryRow {
+  test_type: string;
+  count: number;
+  mean: number | null;
+  stdev: number | null;
+  cv: number | null;
+  min: number | null;
+  max: number | null;
+}
+
+export interface QcSummary {
+  overview: {
+    total: number;
+    approved: number;
+    rejected: number;
+    pending_result: number;
+    compliance: number | null;
+  };
+  by_type: QcSummaryRow[];
+  trend: { name: string; approved: number; rejected: number }[];
+  recent: {
+    id: number;
+    sample_code: string;
+    project_name: string;
+    project_id: number;
+    test_type: string;
+    result: number | null;
+    result_status: string;
+    start_time: string | null;
+  }[];
 }

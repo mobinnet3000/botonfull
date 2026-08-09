@@ -4,11 +4,12 @@ from api.models import Notification
 class NotificationService:
 
     @staticmethod
-    def notify(user, ntype, title, message='', link=''):
+    def notify(user, ntype, title, message='', link='', metadata=None):
         if user is None:
             return
         Notification.objects.create(
             user=user, ntype=ntype, title=title, message=message, link=link,
+            metadata=metadata or {},
         )
 
     @staticmethod
