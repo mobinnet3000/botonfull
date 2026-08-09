@@ -9,6 +9,8 @@ from api.views.base import ScopedModelViewSet
 
 class StructuralMemberViewSet(ScopedModelViewSet):
     write_roles = (ADMIN, LAB_MANAGER, TECHNICIAN, OPERATOR)
+    read_serializer_class = StructuralMemberReadSerializer
+    write_serializer_class = StructuralMemberWriteSerializer
     search_fields = ['name', 'member_type']
 
     def get_queryset(self):
@@ -23,8 +25,3 @@ class StructuralMemberViewSet(ScopedModelViewSet):
                 mold_count=models.Count('pour_series__molds', distinct=True),
             )
         return qs
-
-    def get_serializer_class(self):
-        if self.action in ['list', 'retrieve']:
-            return StructuralMemberReadSerializer
-        return StructuralMemberWriteSerializer

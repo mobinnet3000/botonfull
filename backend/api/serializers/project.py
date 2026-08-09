@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
 from api.models import Project, ProjectMember
+from api.serializers.base import request_user
 from api.services.project_service import ProjectService
 from api.serializers.structuralmember import StructuralMemberReadSerializer, StructuralMemberDetailSerializer
 from api.serializers.projectsettings import ProjectSettingsSerializer
@@ -47,13 +48,11 @@ class ProjectWriteSerializer(serializers.ModelSerializer):
         read_only_fields = ('owner', 'code', 'created_at', 'updated_at', 'created_by')
 
     def create(self, validated_data):
-        request = self.context.get('request')
         members_data = validated_data.pop('members', None)
         owner = validated_data.pop('owner', None)
-        created_by = request.user if request and request.user.is_authenticated else None
-        project = ProjectService.create_project(validated_data, owner, created_by=created_by)
+        actor = request_user(self)
+        project = ProjectService.create_project(validated_data, owner, created_by=actor)
         if members_data:
-            actor = request.user if request and request.user.is_authenticated else None
             ProjectService.sync_members(project, members_data, actor)
         return project
 
@@ -61,9 +60,7 @@ class ProjectWriteSerializer(serializers.ModelSerializer):
         members_data = validated_data.pop('members', None)
         project = super().update(instance, validated_data)
         if members_data is not None:
-            request = self.context.get('request')
-            actor = request.user if request and request.user.is_authenticated else None
-            ProjectService.sync_members(project, members_data, actor)
+            ProjectService.sync_members(project, members_data, request_user(self))
         return project
 
 

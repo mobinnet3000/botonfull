@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Box,
   Chip,
@@ -13,7 +13,7 @@ import {
   Alert,
 } from '@mui/material';
 import { Close, Image as ImageIcon } from '@mui/icons-material';
-import { useForm, FormProvider } from 'react-hook-form';
+import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useSnackbar } from 'notistack';
@@ -21,7 +21,8 @@ import { moldApi } from '../../core/services/domain';
 import type { Mold } from '../../core/types';
 import { StatusChip } from '../../shared/components/StatusChip';
 import { TextInput, NumberInput, SelectInput } from '../../shared/components/form/FormField';
-import { FormActions } from '../../shared/components/form/FormActions';
+import { EntityForm } from '../../shared/components/form/EntityForm';
+import { useFeedbackMutation } from '../../core/hooks/useFeedbackMutation';
 import { getErrorMessage } from '../../core/api/client';
 import { formatJalali } from '../../core/utils/jalali';
 import { formatNumber } from '../../core/utils/format';
@@ -94,8 +95,8 @@ export function MoldDetailDrawer({ moldId, onClose, onSaved }: InferProps) {
     },
   });
 
-  const resultMutation = useMutation({
-    mutationFn: (d: FormValues) =>
+  const resultMutation = useFeedbackMutation<Mold, FormValues>({
+    mutationFn: (d) =>
       moldApi.registerResult(moldId, {
         breaking_load: d.breaking_load ?? null,
         mass: d.mass ?? null,
@@ -103,12 +104,9 @@ export function MoldDetailDrawer({ moldId, onClose, onSaved }: InferProps) {
         test_notes: d.test_notes ?? '',
         status: d.status,
       }),
-    onSuccess: () => {
-      enqueueSnackbar('نتیجه آزمایش ثبت شد', { variant: 'success' });
-      invalidate();
-      qc.invalidateQueries({ queryKey: ['molds', moldId] });
-    },
-    onError: (e) => enqueueSnackbar(getErrorMessage(e), { variant: 'error' }),
+    successMessage: 'نتیجه آزمایش ثبت شد',
+    invalidateKeys: [['molds', moldId]],
+    onDone: invalidate,
   });
 
   const [imageBusy, setImageBusy] = useState(false);
@@ -173,31 +171,31 @@ export function MoldDetailDrawer({ moldId, onClose, onSaved }: InferProps) {
         <Box sx={{ flexGrow: 1, overflowY: 'auto', p: 3 }}>
           {tab === 0 && <GeneralInfo mold={mold} />}
           {tab === 1 && (
-            <FormProvider {...methods}>
-              <form onSubmit={methods.handleSubmit((d) => resultMutation.mutate(d))}>
-                <Stack gap={2}>
-                  {!mold.is_done && mold.is_overdue ? (
-                    <Alert severity="error">
-                      این آزمون دیرکرد دارد. موعد آن {formatJalali(mold.deadline)} بوده است.
-                    </Alert>
-                  ) : (
-                    !mold.is_done && (
-                      <Alert severity="info">موعد آزمون: {formatJalali(mold.deadline, true)}</Alert>
-                    )
-                  )}
-                  <Stack direction="row" gap={2}>
-                    <NumberInput<FormValues> name="breaking_load" label="بار شکست (kN)" required={mold.status !== 'rejected'} />
-                    <NumberInput<FormValues> name="mass" label="وزن (kg)" />
-                  </Stack>
-                  <Stack direction="row" gap={2}>
-                    <SelectInput<FormValues> name="failure_type" label="نوع شکست" options={FAILURE_OPTIONS} />
-                    <SelectInput<FormValues> name="status" label="وضعیت نتیجه" options={STATUS_OPTIONS} />
-                  </Stack>
-                  <TextInput<FormValues> name="test_notes" label="یادداشت آزمون" multiline rows={3} />
-                  <FormActions onCancel={onClose} loading={resultMutation.isPending} />
-                </Stack>
-              </form>
-            </FormProvider>
+            <EntityForm
+              methods={methods}
+              onSubmit={resultMutation.mutate}
+              onCancel={onClose}
+              loading={resultMutation.isPending}
+            >
+              {!mold.is_done && mold.is_overdue ? (
+                <Alert severity="error">
+                  این آزمون دیرکرد دارد. موعد آن {formatJalali(mold.deadline)} بوده است.
+                </Alert>
+              ) : (
+                !mold.is_done && (
+                  <Alert severity="info">موعد آزمون: {formatJalali(mold.deadline, true)}</Alert>
+                )
+              )}
+              <Stack direction="row" gap={2}>
+                <NumberInput<FormValues> name="breaking_load" label="بار شکست (kN)" required={mold.status !== 'rejected'} />
+                <NumberInput<FormValues> name="mass" label="وزن (kg)" />
+              </Stack>
+              <Stack direction="row" gap={2}>
+                <SelectInput<FormValues> name="failure_type" label="نوع شکست" options={FAILURE_OPTIONS} />
+                <SelectInput<FormValues> name="status" label="وضعیت نتیجه" options={STATUS_OPTIONS} />
+              </Stack>
+              <TextInput<FormValues> name="test_notes" label="یادداشت آزمون" multiline rows={3} />
+            </EntityForm>
           )}
           {tab === 2 && <ImagesTab mold={mold} busy={imageBusy} onUpload={uploadImage} />}
         </Box>

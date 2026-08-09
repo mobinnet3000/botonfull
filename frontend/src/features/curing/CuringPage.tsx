@@ -1,6 +1,4 @@
-﻿import { useForm, FormProvider } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
+﻿import { z } from 'zod';
 import { Stack } from '@mui/material';
 import type { GridColDef } from '@mui/x-data-grid';
 import { CrudFeature } from '../../shared/components/CrudFeature';
@@ -9,12 +7,11 @@ import type { CuringTank, CuringRecord } from '../../core/types';
 import { useApp } from '../../core/contexts/AppContext';
 import { useAuth } from '../../core/auth/AuthContext';
 import { canWrite } from '../../core/auth/roles';
-import { formatDate } from '../../core/utils/format';
 import { TextInput, NumberInput, DateTimeField } from '../../shared/components/form/FormField';
-import { FormActions } from '../../shared/components/form/FormActions';
-import { useSnackbar } from 'notistack';
-import { getErrorMessage } from '../../core/api/client';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { EntityForm } from '../../shared/components/form/EntityForm';
+import { boolColumn, dateColumn } from '../../shared/components/gridColumns';
+import { useEntityForm } from '../../core/hooks/useEntityForm';
+import { useSaveMutation } from '../../core/hooks/useSaveMutation';
 
 const tankSchema = z.object({
   code: z.string().min(1, 'کد الزامی است'),
@@ -36,6 +33,9 @@ const recordSchema = z.object({
 });
 type RecordValues = z.infer<typeof recordSchema>;
 
+const TANKS_KEY = ['curing-tanks'];
+const RECORDS_KEY = ['curing-records'];
+
 export default function CuringPage() {
   const { t } = useApp();
   const { role } = useAuth();
@@ -47,21 +47,21 @@ export default function CuringPage() {
     { field: 'capacity', headerName: 'ظرفیت', width: 100 },
     { field: 'water_temperature', headerName: 'دمای آب', width: 110, renderCell: (p) => (p.value === null ? '—' : `${p.value}°C`) },
     { field: 'current_sample_count', headerName: 'نمونه فعلی', width: 120 },
-    { field: 'is_active', headerName: 'فعال', width: 80, renderCell: (p) => (p.value ? 'بله' : 'خیر') },
+    boolColumn<CuringTank>('is_active', 'فعال', { width: 80 }),
   ];
 
   const recordColumns: GridColDef<CuringRecord>[] = [
     { field: 'sample_code', headerName: 'نمونه', width: 140 },
     { field: 'tank_name', headerName: 'مخزن', width: 180 },
-    { field: 'entry_date', headerName: 'ورود', width: 170, renderCell: (p) => formatDate(p.value as string, true) },
-    { field: 'exit_date', headerName: 'خروج', width: 170, renderCell: (p) => formatDate(p.value as string, true) },
+    dateColumn<CuringRecord>('entry_date', 'ورود', { width: 170, withTime: true }),
+    dateColumn<CuringRecord>('exit_date', 'خروج', { width: 170, withTime: true }),
     { field: 'notes', headerName: 'یادداشت', width: 220 },
   ];
 
   return (
     <Stack gap={4}>
       <CrudFeature<CuringTank>
-        queryKey={['curing-tanks']}
+        queryKey={TANKS_KEY}
         title={t('nav.curing')}
         fetcher={curingTankApi.list}
         removeFn={writable ? curingTankApi.remove : undefined}
@@ -72,7 +72,7 @@ export default function CuringPage() {
         renderForm={({ record, onClose }) => <TankForm record={record} onClose={onClose} />}
       />
       <CrudFeature<CuringRecord>
-        queryKey={['curing-records']}
+        queryKey={RECORDS_KEY}
         title="رکوردهای عمل‌آوری"
         fetcher={curingRecordApi.list}
         removeFn={writable ? curingRecordApi.remove : undefined}
@@ -87,74 +87,42 @@ export default function CuringPage() {
 }
 
 function TankForm({ record, onClose }: { record: CuringTank | null; onClose: () => void }) {
-  const { t } = useApp();
-  const { enqueueSnackbar } = useSnackbar();
-  const qc = useQueryClient();
-  const methods = useForm<TankValues>({
-    resolver: zodResolver(tankSchema),
-    defaultValues: (record ?? {}) as TankValues,
-  });
-  const mutation = useMutation({
-    mutationFn: (d: TankValues) =>
-      record ? curingTankApi.update(record.id, d as Partial<CuringTank>) : curingTankApi.create(d as Partial<CuringTank>),
-    onSuccess: () => {
-      enqueueSnackbar(t('messages.updated'), { variant: 'success' });
-      qc.invalidateQueries({ queryKey: ['curing-tanks'] });
-      onClose();
-    },
-    onError: (err) => enqueueSnackbar(getErrorMessage(err), { variant: 'error' }),
+  const methods = useEntityForm<TankValues>(tankSchema, record);
+  const mutation = useSaveMutation<CuringTank, TankValues>({
+    record,
+    api: curingTankApi,
+    invalidateKeys: [TANKS_KEY],
+    onDone: onClose,
   });
   return (
-    <FormProvider {...methods}>
-      <form onSubmit={methods.handleSubmit((d) => mutation.mutate(d))}>
-        <Stack gap={2}>
-          <TextInput<TankValues> name="code" label="کد" required />
-          <TextInput<TankValues> name="name" label="نام مخزن" required />
-          <Stack direction="row" gap={2}>
-            <NumberInput<TankValues> name="capacity" label="ظرفیت" />
-            <NumberInput<TankValues> name="water_temperature" label="دمای آب" />
-          </Stack>
-          <TextInput<TankValues> name="location" label="موقعیت" />
-          <TextInput<TankValues> name="notes" label="یادداشت" multiline rows={2} />
-          <FormActions onCancel={onClose} loading={mutation.isPending} />
-        </Stack>
-      </form>
-    </FormProvider>
+    <EntityForm methods={methods} onSubmit={mutation.mutate} onCancel={onClose} loading={mutation.isPending}>
+      <TextInput<TankValues> name="code" label="کد" required />
+      <TextInput<TankValues> name="name" label="نام مخزن" required />
+      <Stack direction="row" gap={2}>
+        <NumberInput<TankValues> name="capacity" label="ظرفیت" />
+        <NumberInput<TankValues> name="water_temperature" label="دمای آب" />
+      </Stack>
+      <TextInput<TankValues> name="location" label="موقعیت" />
+      <TextInput<TankValues> name="notes" label="یادداشت" multiline rows={2} />
+    </EntityForm>
   );
 }
 
 function RecordForm({ record, onClose }: { record: CuringRecord | null; onClose: () => void }) {
-  const { t } = useApp();
-  const { enqueueSnackbar } = useSnackbar();
-  const qc = useQueryClient();
-  const methods = useForm<RecordValues>({
-    resolver: zodResolver(recordSchema),
-    defaultValues: (record ?? {}) as RecordValues,
-  });
-  const mutation = useMutation({
-    mutationFn: (d: RecordValues) =>
-      record
-        ? curingRecordApi.update(record.id, d as Partial<CuringRecord>)
-        : curingRecordApi.create(d as Partial<CuringRecord>),
-    onSuccess: () => {
-      enqueueSnackbar(t('messages.updated'), { variant: 'success' });
-      qc.invalidateQueries({ queryKey: ['curing-records'] });
-      onClose();
-    },
-    onError: (err) => enqueueSnackbar(getErrorMessage(err), { variant: 'error' }),
+  const methods = useEntityForm<RecordValues>(recordSchema, record);
+  const mutation = useSaveMutation<CuringRecord, RecordValues>({
+    record,
+    api: curingRecordApi,
+    invalidateKeys: [RECORDS_KEY],
+    onDone: onClose,
   });
   return (
-    <FormProvider {...methods}>
-      <form onSubmit={methods.handleSubmit((d) => mutation.mutate(d))}>
-        <Stack gap={2}>
-          <NumberInput<RecordValues> name="tank" label="شناسه مخزن" />
-          <NumberInput<RecordValues> name="sample" label="شناسه نمونه" />
-          <DateTimeField<RecordValues> name="entry_date" label="تاریخ ورود" />
-          <DateTimeField<RecordValues> name="exit_date" label="تاریخ خروج" />
-          <TextInput<RecordValues> name="notes" label="یادداشت" multiline rows={2} />
-          <FormActions onCancel={onClose} loading={mutation.isPending} />
-        </Stack>
-      </form>
-    </FormProvider>
+    <EntityForm methods={methods} onSubmit={mutation.mutate} onCancel={onClose} loading={mutation.isPending}>
+      <NumberInput<RecordValues> name="tank" label="شناسه مخزن" />
+      <NumberInput<RecordValues> name="sample" label="شناسه نمونه" />
+      <DateTimeField<RecordValues> name="entry_date" label="تاریخ ورود" />
+      <DateTimeField<RecordValues> name="exit_date" label="تاریخ خروج" />
+      <TextInput<RecordValues> name="notes" label="یادداشت" multiline rows={2} />
+    </EntityForm>
   );
 }

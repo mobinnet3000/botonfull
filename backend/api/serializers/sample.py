@@ -4,7 +4,7 @@ from django.utils import timezone
 
 from api.models import Sample, SamplingSeries
 from api.validators import validate_specimen_type
-from api.access import can_write_lab_resource, project_of
+from api.serializers.base import request_user, validate_project_write_access
 from api.services.sample_service import SampleService
 from api.serializers.sampling_series import SamplingSeriesReadSerializer
 from api.serializers.pourseries import PourSeriesReadSerializer
@@ -34,10 +34,7 @@ class SampleWriteSerializer(serializers.ModelSerializer):
         read_only_fields = ['id', 'code', 'barcode', 'qr_token', 'status_display']
 
     def validate_project(self, value):
-        user = self.context['request'].user
-        if not can_write_lab_resource(user, value):
-            raise serializers.ValidationError('شما به این پروژه دسترسی نوشتن ندارید.')
-        return value
+        return validate_project_write_access(self, value)
 
     def validate(self, attrs: dict) -> dict:
         specimen_type = attrs.get('specimen_type')
@@ -50,9 +47,7 @@ class SampleWriteSerializer(serializers.ModelSerializer):
         return attrs
 
     def create(self, validated_data: dict) -> Sample:
-        request = self.context.get('request')
-        actor = request.user if request and request.user.is_authenticated else None
-        return SampleService.create_sample_with_series(validated_data, actor=actor)
+        return SampleService.create_sample_with_series(validated_data, actor=request_user(self))
 
 
 class SampleReadSerializer(SampleWriteSerializer):

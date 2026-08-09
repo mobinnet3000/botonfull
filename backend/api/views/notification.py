@@ -1,26 +1,19 @@
-from rest_framework import viewsets
+from rest_framework import permissions, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
+from api.access import scope_own_records
 from api.models import Notification
 from api.serializers import NotificationSerializer
-from api.roles import ADMIN, get_role
-from api.views.base import ScopedModelViewSet
 
 
 class NotificationViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = NotificationSerializer
+    permission_classes = [permissions.IsAuthenticated]
     filterset_fields = ['is_read', 'ntype']
 
-    def get_permissions(self):
-        from rest_framework.permissions import IsAuthenticated
-        return [IsAuthenticated()]
-
     def get_queryset(self):
-        qs = Notification.objects.filter(user=self.request.user)
-        if get_role(self.request.user) == ADMIN:
-            qs = Notification.objects.all()
-        return qs
+        return scope_own_records(self.request.user, Notification.objects.all())
 
     @action(detail=True, methods=['post'])
     def read(self, request, pk=None):

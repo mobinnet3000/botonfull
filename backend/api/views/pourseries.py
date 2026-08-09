@@ -9,6 +9,8 @@ from api.filters import PourSeriesFilter
 
 class PourSeriesViewSet(ScopedModelViewSet):
     write_roles = (ADMIN, LAB_MANAGER, TECHNICIAN, OPERATOR)
+    read_serializer_class = PourSeriesReadSerializer
+    write_serializer_class = PourSeriesWriteSerializer
     parser_classes = [parsers.MultiPartParser, parsers.FormParser, parsers.JSONParser]
     search_fields = ['name', 'truck_number', 'batch_number']
     filterset_class = PourSeriesFilter
@@ -23,8 +25,3 @@ class PourSeriesViewSet(ScopedModelViewSet):
                 'structural_member__project',
             )
         )
-
-    def get_serializer_class(self):
-        if self.action in ['list', 'retrieve']:
-            return PourSeriesReadSerializer
-        return PourSeriesWriteSerializer

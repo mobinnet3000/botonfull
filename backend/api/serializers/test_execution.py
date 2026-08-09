@@ -1,11 +1,16 @@
 from rest_framework import serializers
 
 from api.models import TestExecution
-from api.access import can_write_lab_resource, project_of
+from api.serializers.base import (
+    ActorOnCreateMixin, SAMPLE_WRITE_DENIED, validate_project_write_access,
+)
 from api.services.equipment_service import EquipmentService
 
 
-class TestExecutionSerializer(serializers.ModelSerializer):
+class TestExecutionSerializer(ActorOnCreateMixin, serializers.ModelSerializer):
+    actor_field = 'operator'
+    actor_field_overwrite = False
+
     status_display = serializers.CharField(source='get_status_display', read_only=True)
     result_status_display = serializers.CharField(source='get_result_status_display', read_only=True)
     sample_code = serializers.CharField(source='sample.code', read_only=True)
@@ -55,18 +60,9 @@ class TestExecutionSerializer(serializers.ModelSerializer):
         return out[:3]
 
     def validate_sample(self, value):
-        user = self.context['request'].user
-        if not can_write_lab_resource(user, project_of(value)):
-            raise serializers.ValidationError('دسترسی به این نمونه ندارید.')
-        return value
+        return validate_project_write_access(self, value, SAMPLE_WRITE_DENIED)
 
     def validate_machine(self, value):
         if value is not None:
             EquipmentService.validate_usable(value)
         return value
-
-    def create(self, validated_data):
-        request = self.context.get('request')
-        if request and request.user.is_authenticated:
-            validated_data.setdefault('operator', request.user)
-        return super().create(validated_data)

@@ -1,6 +1,6 @@
 from rest_framework import serializers
 from api.models import SamplingSeries, SamplingSeriesPhoto
-from api.access import can_write_lab_resource, project_of
+from api.serializers.base import validate_project_write_access
 from api.services.sampling_series_service import SamplingSeriesService
 
 
@@ -30,10 +30,7 @@ class SamplingSeriesWriteSerializer(serializers.ModelSerializer):
         ]
 
     def validate_sample(self, value):
-        user = self.context['request'].user
-        if not can_write_lab_resource(user, project_of(value)):
-            raise serializers.ValidationError('شما به این نمونه دسترسی نوشتن ندارید.')
-        return value
+        return validate_project_write_access(self, value, 'شما به این نمونه دسترسی نوشتن ندارید.')
 
     def create(self, validated_data: dict) -> SamplingSeries:
         return SamplingSeriesService.create_series_with_molds(validated_data)

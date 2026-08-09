@@ -1,5 +1,4 @@
 from django.db import models
-from rest_framework import permissions
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
@@ -16,6 +15,8 @@ from api.views.base import ScopedModelViewSet
 
 class ProjectViewSet(ScopedModelViewSet):
     write_roles = (ADMIN, LAB_MANAGER, SUPERVISOR)
+    read_serializer_class = ProjectReadSerializer
+    write_serializer_class = ProjectWriteSerializer
     filterset_class = ProjectFilter
     search_fields = ['project_name', 'file_number', 'client_name', 'address', 'code']
     ordering_fields = ['created_at', 'project_name', 'status', 'priority', 'contract_price']
@@ -46,11 +47,6 @@ class ProjectViewSet(ScopedModelViewSet):
             )
 
         return qs
-
-    def get_serializer_class(self):
-        if self.action in ['list', 'retrieve']:
-            return ProjectReadSerializer
-        return ProjectWriteSerializer
 
     def get_serializer_context(self):
         context = super().get_serializer_context()
@@ -154,7 +150,3 @@ class ProjectViewSet(ScopedModelViewSet):
             return Response({'detail': 'فقط مدیر آزمایشگاه می‌تواند اعضای پروژه را مدیریت کند.'}, status=403)
         project.members.filter(pk=member_pk).delete()
         return Response(status=204)
-
-    def get_permissions(self):
-        from api.permissions import RoleWritePermission
-        return [permissions.IsAuthenticated(), RoleWritePermission(self.write_roles)]

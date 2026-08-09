@@ -1,5 +1,6 @@
 from rest_framework import serializers
 from api.models import StructuralMember
+from api.serializers.base import validate_project_write_access
 from api.serializers.pourseries import PourSeriesReadSerializer
 
 
@@ -12,11 +13,7 @@ class StructuralMemberWriteSerializer(serializers.ModelSerializer):
         read_only_fields = ['id']
 
     def validate_project(self, value):
-        from api.access import can_write_lab_resource
-        user = self.context['request'].user
-        if not can_write_lab_resource(user, value):
-            raise serializers.ValidationError('شما به این پروژه دسترسی نوشتن ندارید.')
-        return value
+        return validate_project_write_access(self, value)
 
 
 class StructuralMemberReadSerializer(StructuralMemberWriteSerializer):

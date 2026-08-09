@@ -1,5 +1,6 @@
 from rest_framework import serializers
 from api.models import PourSeries, Mold
+from api.serializers.base import validate_project_write_access
 
 
 class MoldMiniSerializer(serializers.ModelSerializer):
@@ -41,11 +42,7 @@ class PourSeriesWriteSerializer(serializers.ModelSerializer):
         }
 
     def validate_structural_member(self, value):
-        from api.access import can_write_lab_resource
-        user = self.context['request'].user
-        if not can_write_lab_resource(user, value.project):
-            raise serializers.ValidationError('شما به این پروژه دسترسی نوشتن ندارید.')
-        return value
+        return validate_project_write_access(self, value)
 
     def create(self, validated_data):
         from api.services.pourseries_service import PourSeriesService
