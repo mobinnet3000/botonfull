@@ -4,6 +4,8 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from django.contrib.auth.models import User
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
 from drf_spectacular.utils import extend_schema
 
 from api.serializers import (
@@ -58,17 +60,13 @@ class ChangePasswordView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def post(self, request):
-        from django.contrib.auth.password_validation import validate_password
-        from rest_framework import serializers as drf_serializers
-        from rest_framework.response import Response
-
         old_password = request.data.get('old_password', '')
         new_password = request.data.get('new_password', '')
         if not request.user.check_password(old_password):
             return Response({'detail': 'رمز عبور فعلی اشتباه است.'}, status=400)
         try:
             validate_password(new_password, user=request.user)
-        except drf_serializers.ValidationError as e:
+        except DjangoValidationError as e:
             return Response({'detail': e.messages[0]}, status=400)
         request.user.set_password(new_password)
         request.user.save()
