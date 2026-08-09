@@ -9,7 +9,7 @@ from api.views import (
     SamplingSeriesViewSet, SamplingSeriesPhotoViewSet, MoldViewSet,
     StructuralMemberViewSet, PourSeriesViewSet,
     TicketViewSet, TicketMessageViewSet,
-    LoginView, UserRegistrationView, FullUserDataView, MeView,
+    LoginView, UserRegistrationView, FullUserDataView, MeView, ChangePasswordView,
     FactoryViewSet, ClientViewSet,
     SampleTypeViewSet, TestTypeViewSet, AcceptanceCriteriaViewSet,
     LabRequestViewSet, TestExecutionViewSet,
@@ -17,7 +17,8 @@ from api.views import (
     CuringTankViewSet, CuringRecordViewSet,
     ReportViewSet, NotificationViewSet,
     AppFileViewSet, ActivityLogViewSet, AdminUserViewSet,
-    DashboardView, QcAnalysisView, CalendarScheduleView,
+    DashboardView, QcAnalysisView, QcSummaryView, AnalyticsView,
+    CalendarScheduleView, MembershipRequestActionView,
 )
 
 router = DefaultRouter()
@@ -55,9 +56,13 @@ urlpatterns = [
     path('login/', LoginView.as_view(), name='login'),
     path('full-data/', FullUserDataView.as_view(), name='full-data'),
     path('me/', MeView.as_view(), name='me'),
+    path('me/change-password/', ChangePasswordView.as_view(), name='change-password'),
     path('dashboard/', DashboardView.as_view(), name='dashboard'),
+    path('analytics/', AnalyticsView.as_view(), name='analytics'),
     path('calendar/schedule/', CalendarScheduleView.as_view(), name='calendar-schedule'),
     path('qc/analysis/', QcAnalysisView.as_view(), name='qc-analysis'),
+    path('qc/summary/', QcSummaryView.as_view(), name='qc-summary'),
+    path('membership-requests/<int:pk>/<str:action>/', MembershipRequestActionView.as_view(), name='membership-request-action'),
     path('schema/', SpectacularAPIView.as_view(), name='schema'),
     path('docs/', SpectacularSwaggerView.as_view(url_name='schema'), name='swagger-ui'),
     path('docs/redoc/', SpectacularRedocView.as_view(url_name='schema'), name='redoc'),

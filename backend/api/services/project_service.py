@@ -1,7 +1,7 @@
 from django.db import transaction
 from django.utils import timezone
 
-from api.models import Project, ProjectMember, StructuralMember, ProjectSettings
+from api.models import Project, ProjectMember, ProjectMembershipRequest, StructuralMember, ProjectSettings
 from api.services.sample_service import SampleService
 
 DEFAULT_MOLD_AGES = [7, 14, 28]
@@ -57,6 +57,54 @@ class ProjectService:
             updates.append(user_id)
         if updates:
             ProjectMember.objects.filter(project=project).exclude(user_id__in=updates).delete()
+
+    @staticmethod
+    @transaction.atomic
+    def send_membership_invite(project: Project, user, role: str, actor=None) -> ProjectMembershipRequest:
+        """ارسال درخواست پیوستن به یک کاربر برای پروژه؛ بدون افشای اطلاعات خصوصی کاربر."""
+        if ProjectMember.objects.filter(project=project, user=user).exists():
+            raise ValueError('این کاربر از قبل عضو پروژه است.')
+        if ProjectMembershipRequest.objects.filter(project=project, user=user, status='pending').exists():
+            raise ValueError('درخواست در انتظار برای این کاربر قبلاً ثبت شده است.')
+        request = ProjectMembershipRequest.objects.create(
+            project=project, user=user, role=role, requested_by=actor,
+        )
+        from api.services.notification_service import NotificationService
+        NotificationService.notify(
+            user,
+            'membership_invite',
+            f'درخواست عضویت در پروژه: {project.project_name}',
+            f'از شما دعوت شده است با نقش «{dict(ProjectMembershipRequest._meta.get_field("role").choices).get(role, role)}» به این پروژه بپیوندید.',
+            link=f'/projects/{project.id}/',
+            metadata={'kind': 'membership_invite', 'request_id': request.id},
+        )
+        return request
+
+    @staticmethod
+    @transaction.atomic
+    def respond_membership_invitation(request: ProjectMembershipRequest, accept: bool) -> ProjectMember | None:
+        """پاسخ کاربر دعوت‌شده؛ در صورت پذیرش، عضو پروژه می‌شود."""
+        from django.contrib.auth import get_user_model
+        request.status = 'accepted' if accept else 'rejected'
+        request.responded_at = timezone.now()
+        request.save(update_fields=['status', 'responded_at'])
+        member = None
+        if accept:
+            member, _ = ProjectMember.objects.get_or_create(
+                project=request.project, user=request.user,
+                defaults={'role': request.role, 'assigned_by': request.requested_by},
+            )
+        if request.requested_by:
+            from api.services.notification_service import NotificationService
+            state = 'پذیرفت' if accept else 'رد کرد'
+            NotificationService.notify(
+                request.requested_by,
+                'project_update',
+                f'{request.user.username} درخواست عضویت را {state}',
+                f'پروژه: {request.project.project_name}',
+                link=f'/projects/{request.project_id}/',
+            )
+        return member
 
     @staticmethod
     @transaction.atomic

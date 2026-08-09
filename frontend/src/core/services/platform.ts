@@ -37,10 +37,30 @@ export const meApi = {
   get: () => apiRequest<import('../types').FullUserData>({ method: 'GET', url: 'me/' }),
   update: (payload: { first_name?: string; last_name?: string; email?: string; phone_number?: string }) =>
     apiRequest<import('../types').FullUserData>({ method: 'PATCH', url: 'me/', data: payload }),
+  changePassword: (payload: { old_password: string; new_password: string }) =>
+    apiRequest<{ detail: string }>({ method: 'POST', url: 'me/change-password/', data: payload }),
+};
+
+export const membershipApi = {
+  respond: (id: number, action: 'accept' | 'reject') =>
+    apiRequest<{ detail: string; status: string }>({
+      method: 'POST',
+      url: `membership-requests/${id}/${action}/`,
+    }),
+};
+
+export const labProfileApi = {
+  list: listResource<import('../types').LabProfile>('/profiles/'),
+  update: (id: number, payload: Record<string, unknown>) =>
+    apiRequest<import('../types').LabProfile>({ method: 'PUT', url: `profiles/${id}/`, data: payload }),
 };
 
 export const dashboardApi = {
   stats: () => apiRequest<DashboardStats>({ method: 'GET', url: 'dashboard/' }),
+};
+
+export const analyticsApi = {
+  summary: () => apiRequest<import('../types').AnalyticsData>({ method: 'GET', url: 'analytics/' }),
 };
 
 export const qcApi = {
@@ -50,6 +70,7 @@ export const qcApi = {
       url: 'qc/analysis/',
       params: { sample, test_type: testType },
     }),
+  summary: () => apiRequest<import('../types').QcSummary>({ method: 'GET', url: 'qc/summary/' }),
 };
 
 export const profileApi = {
