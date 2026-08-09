@@ -30,10 +30,27 @@ apiClient.interceptors.response.use(
   },
 );
 
+export function isUnauthorized(error: unknown): boolean {
+  return axios.isAxiosError(error) && error.response?.status === 401;
+}
+
+type ApiErrorBody = { error?: { message?: unknown } };
+
+function parseErrorBody(data: unknown): ApiErrorBody | undefined {
+  if (typeof data === 'string') {
+    try {
+      return JSON.parse(data) as ApiErrorBody;
+    } catch {
+      return undefined;
+    }
+  }
+  return (data ?? undefined) as ApiErrorBody | undefined;
+}
+
 export function getErrorMessage(error: unknown, fallback = 'خطا در ارتباط با سرور'): string {
   if (axios.isAxiosError(error)) {
     if (!error.response) return 'عدم دسترسی به شبکه';
-    const data = error.response.data as { error?: { message?: unknown } } | undefined;
+    const data = parseErrorBody(error.response.data);
     const message = data?.error?.message;
     if (typeof message === 'string') return message;
     if (message && typeof message === 'object') {
@@ -55,14 +72,27 @@ export async function apiRequest<T>(config: AxiosRequestConfig): Promise<T> {
 }
 
 export async function downloadFile(url: string, filename: string): Promise<void> {
-  const response = await apiClient.get(url, { responseType: 'blob' });
+  let response;
+  try {
+    response = await apiClient.get(url, { responseType: 'blob' });
+  } catch (error) {
+    // پاسخ خطا هم Blob است؛ متن آن خوانده می‌شود تا پیام واقعی سرور از دست نرود
+    if (axios.isAxiosError(error) && error.response?.data instanceof Blob) {
+      error.response.data = await error.response.data.text();
+    }
+    throw error;
+  }
+  const objectUrl = URL.createObjectURL(response.data as Blob);
   const link = document.createElement('a');
-  link.href = URL.createObjectURL(response.data as Blob);
+  link.href = objectUrl;
   link.download = filename;
   document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(link.href);
+  try {
+    link.click();
+  } finally {
+    document.body.removeChild(link);
+    URL.revokeObjectURL(objectUrl);
+  }
 }
 
 export function useNotifyError() {

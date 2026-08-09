@@ -2,6 +2,7 @@ from datetime import datetime, timedelta
 
 from django.utils import timezone
 from rest_framework import permissions
+from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -23,11 +24,8 @@ class CalendarScheduleView(APIView):
         date_from = request.query_params.get('from')
         date_to = request.query_params.get('to')
 
-        try:
-            start = datetime.fromisoformat(date_from).replace(tzinfo=timezone.get_current_timezone()) if date_from else today - timedelta(days=7)
-            end = datetime.fromisoformat(date_to).replace(tzinfo=timezone.get_current_timezone()) if date_to else today + timedelta(days=30)
-        except ValueError:
-            return Response({'detail': 'قالب تاریخ معتبر نیست.'}, status=400)
+        start = _parse_date_param('from', date_from, today - timedelta(days=7))
+        end = _parse_date_param('to', date_to, today + timedelta(days=30))
 
         if (end - start) > timedelta(days=92):
             end = start + timedelta(days=92)
@@ -142,6 +140,15 @@ class CalendarScheduleView(APIView):
             'pours': pour_list,
             'deadlines': deadlines,
         })
+
+
+def _parse_date_param(name: str, value: str | None, default: datetime) -> datetime:
+    if not value:
+        return default
+    try:
+        return datetime.fromisoformat(value).replace(tzinfo=timezone.get_current_timezone())
+    except (TypeError, ValueError) as exc:
+        raise ValidationError({name: 'قالب تاریخ معتبر نیست (YYYY-MM-DD).'}) from exc
 
 
 def scope_projects_qs(user):

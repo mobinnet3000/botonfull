@@ -1,5 +1,7 @@
+from django.contrib.auth.models import User
 from django.db import transaction
 from django.utils import timezone
+from rest_framework.exceptions import ValidationError
 
 from api.models import Project, ProjectMember, StructuralMember, ProjectSettings
 from api.services.sample_service import SampleService
@@ -38,18 +40,23 @@ class ProjectService:
     @staticmethod
     @transaction.atomic
     def sync_members(project: Project, members_data: list[dict], actor=None) -> None:
-        """هم‌سازی اعضای پروژه از داده {user, role}؛ کاربرهای ناآشنا نادیده گرفته می‌شوند."""
-        from django.contrib.auth.models import User
+        """هم‌سازی اعضای پروژه از داده {user, role}.
+
+        داده نامعتبر (نبود کاربر/نقش یا کاربر ناموجود) به‌جای نادیده گرفته شدن
+        بی‌صدا، خطای اعتبارسنجی برمی‌گرداند.
+        """
         updates = []
-        for item in members_data:
+        for index, item in enumerate(members_data):
             user_id = item.get('user')
             role = item.get('role')
             if not user_id or not role:
-                continue
+                raise ValidationError({'members': f'ردیف {index + 1}: کاربر و نقش الزامی است.'})
             try:
                 user = User.objects.get(pk=user_id)
-            except User.DoesNotExist:
-                continue
+            except User.DoesNotExist as exc:
+                raise ValidationError(
+                    {'members': f'ردیف {index + 1}: کاربر با شناسه {user_id} یافت نشد.'},
+                ) from exc
             ProjectMember.objects.update_or_create(
                 project=project, user=user,
                 defaults={'role': role, 'assigned_by': actor},
